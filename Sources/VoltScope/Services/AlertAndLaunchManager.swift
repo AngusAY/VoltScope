@@ -34,7 +34,9 @@ public final class AlertAndLaunchManager {
 
     public func requestNotificationPermission() {
         guard Bundle.main.bundleURL.pathExtension == "app" else { return }
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+        Task {
+            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        }
     }
 
     public func postAlertIfAllowed(key: String, title: String, body: String, cooldownSec: TimeInterval = 300) {
