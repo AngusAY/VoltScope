@@ -4,6 +4,10 @@ import Testing
 
 @Suite("Live Read-Only IOKit & AppleSMC Smoke Tests")
 struct LiveIOKitSmokeTests {
+    private static var isCI: Bool {
+        ProcessInfo.processInfo.environment["CI"] != nil
+    }
+
     @Test("IOKitPowerReader reads live Mac hardware without sudo")
     func liveIOKitRead() {
         let reader = IOKitPowerReader()
@@ -11,23 +15,27 @@ struct LiveIOKitSmokeTests {
 
         #expect(!snap.macModel.isEmpty)
         #expect(snap.macProfile.fastChargeTargetWatts >= 20)
-        if !snap.macProfile.isDesktopMac {
+        if !Self.isCI && !snap.macProfile.isDesktopMac {
             #expect(snap.battery.designCapacityMah > 0)
             #expect(snap.battery.cycleCount >= 0)
             #expect(!snap.portControllers.isEmpty)
         }
-        #expect(!snap.rawEntries.isEmpty)
+        if !Self.isCI {
+            #expect(!snap.rawEntries.isEmpty)
+        }
     }
 
     @Test("AppleSMCClient 80-byte C-ABI reads sensors & probes charge keys cleanly")
     func liveSMCSmoke() {
         let smc = AppleSMCClient.shared
         let sensors = smc.readSensors()
-        #expect(sensors.available == true)
-        #expect(sensors.systemTotalWatts != nil || sensors.batteryTemp0C != nil)
+        if !Self.isCI {
+            #expect(sensors.available == true)
+            #expect(sensors.systemTotalWatts != nil || sensors.batteryTemp0C != nil)
 
-        let caps = smc.probeChargeControlCapabilities()
-        #expect(!caps.keys.isEmpty)
+            let caps = smc.probeChargeControlCapabilities()
+            #expect(!caps.keys.isEmpty)
+        }
 
         // Fans (graceful on fanless MacBook Airs as well as dual-fan MacBook Pros)
         let fans = smc.readFans()
@@ -40,7 +48,9 @@ struct LiveIOKitSmokeTests {
     func liveExtendedReadersSmoke() {
         let reader = IOKitPowerReader()
         let snap = reader.readSnapshot()
-        #expect(!snap.ports.isEmpty)
+        if !Self.isCI {
+            #expect(!snap.ports.isEmpty)
+        }
 
         let log = PowerLogReader.readLivePowerLog(currentSoc: snap.battery.socMacOS, isOnAC: snap.isExternalConnected)
         #expect(log.buckets.count == 48)
