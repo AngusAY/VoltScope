@@ -238,17 +238,8 @@ if [[ "$PACKAGE" -eq 1 ]]; then
     ditto -c -k --sequesterRsrc --keepParent "$APP_DIR" "$ZIP_PATH"
 
     echo "==> Packaging DMG disk image: $DMG_PATH"
-    rm -rf "$DMG_STAGE"
-    mkdir -p "$DMG_STAGE"
-    cp -R "$APP_DIR" "$DMG_STAGE/VoltScope.app"
-    ln -s /Applications "$DMG_STAGE/Applications"
-    hdiutil create \
-        -volname "VoltScope ${APP_VERSION}" \
-        -srcfolder "$DMG_STAGE" \
-        -ov \
-        -format UDZO \
-        "$DMG_PATH"
-    rm -rf "$DMG_STAGE"
+    chmod +x "$ROOT_DIR/scripts/build-dmg.sh"
+    "$ROOT_DIR/scripts/build-dmg.sh" "$APP_DIR" "$DMG_PATH" "$APP_VERSION"
 
     echo "==> Writing SHA-256 checksums: $SUMS_PATH"
     (cd "$ROOT_DIR/dist" && shasum -a 256 "$(basename "$DMG_PATH")" "$(basename "$ZIP_PATH")" > "$SUMS_PATH")
