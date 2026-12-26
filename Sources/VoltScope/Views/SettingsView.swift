@@ -57,8 +57,8 @@ struct SettingsView: View {
             chargeLimiterTab
                 .tabItem { Label("Charge Limiter", systemImage: "bolt.shield") }
 
-            aboutMeTab
-                .tabItem { Label("About Me", systemImage: "person.crop.circle") }
+            aboutTab
+                .tabItem { Label("About", systemImage: "info.circle") }
         }
         .frame(width: 650, height: 650)
         .onAppear {
@@ -665,10 +665,16 @@ struct SettingsView: View {
         .formStyle(.grouped)
     }
 
-    // MARK: - Tab 5: About Me
+    // MARK: - Tab 5: About
 
-    private var aboutMeTab: some View {
-        Form {
+    private var aboutTab: some View {
+        let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        let releasesURL = UpdateChecker.repositoryURL.appendingPathComponent("releases")
+        let issuesURL = UpdateChecker.repositoryURL.appendingPathComponent("issues")
+        let securityURL = UpdateChecker.repositoryURL.appendingPathComponent("blob/main/SECURITY.md")
+        let licenseURL = UpdateChecker.repositoryURL.appendingPathComponent("blob/main/LICENSE")
+
+        return Form {
             Section {
                 HStack(spacing: 14) {
                     Image(systemName: "bolt.circle.fill")
@@ -678,18 +684,18 @@ struct SettingsView: View {
                         HStack(spacing: 8) {
                             Text("VoltScope")
                                 .font(.title2.weight(.semibold))
-                            StatusBadge(text: "v\(updateService.currentVersion.description)", color: .accentColor)
+                            StatusBadge(text: "v\(updateService.currentVersion.description) (\(buildNumber))", color: .accentColor)
                             StatusBadge(text: "Local Only", color: .green)
                         }
-                        Text("macOS Charger, Cable & Battery Inspector")
+                        Text("Precision USB-PD, MagSafe, Cable & Battery Bench Instrument for macOS")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                        Text("Developed by Angus · MIT License")
+                        Text("Created by Angus AY · MIT License · Native Swift 6")
                             .font(.caption)
                             .foregroundStyle(.tertiary)
                     }
                     Spacer()
-                    Button("Check for Updates") {
+                    Button(updateService.isChecking ? "Checking…" : "Check for Updates") {
                         updateService.checkForUpdates(userInitiated: true)
                     }
                     .controlSize(.small)
@@ -698,18 +704,30 @@ struct SettingsView: View {
                 .padding(.vertical, 4)
             }
 
-            Section("Project & Developer") {
-                LabeledContent("Project Website") {
+            Section("Project") {
+                LabeledContent("Project Page") {
                     Link("voltscope.angusay.org", destination: UpdateChecker.websiteURL)
                 }
-                LabeledContent("GitHub Repository") {
+                LabeledContent("GitHub Project") {
                     Link("github.com/AngusAY/VoltScope", destination: UpdateChecker.repositoryURL)
                 }
+                LabeledContent("Releases & Changelog") {
+                    Link("github.com/AngusAY/VoltScope/releases", destination: releasesURL)
+                }
+                LabeledContent("Report an Issue") {
+                    Link("github.com/AngusAY/VoltScope/issues", destination: issuesURL)
+                }
+                LabeledContent("Security & Privacy Policy") {
+                    Link("SECURITY.md", destination: securityURL)
+                }
+            }
+
+            Section("Developer") {
                 LabeledContent("Created By") {
-                    Text("Angus")
+                    Text("Angus AY")
                         .fontWeight(.medium)
                 }
-                LabeledContent("Developer Site") {
+                LabeledContent("Website") {
                     if let url = URL(string: "https://www.angusay.org") {
                         Link("www.angusay.org", destination: url)
                     }
@@ -719,9 +737,18 @@ struct SettingsView: View {
                         Link("www.angusay.org/support-me", destination: url)
                     }
                 }
-                Text("Inspect USB-C chargers, cables, ports, and battery health locally on your Mac. Telemetry never leaves your device; optional update checks query GitHub Releases only when triggered or enabled.")
+                LabeledContent("License") {
+                    Link("MIT License", destination: licenseURL)
+                }
+            }
+
+            Section("Privacy & Architecture") {
+                Text("VoltScope inspects USB-PD / MagSafe 3 chargers, cables, port controllers, 3-bank battery cells, and AppleSMC sensors locally via read-only macOS IOKit APIs with zero sudo and zero analytics.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
+                Text("Update checks are opt-in and only query GitHub Releases (api.github.com) when manually triggered or when daily checks are enabled in Settings → General. Hardware charge limiting is disabled by default behind Settings → Charge Limiter.")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
             }
 
             Section("This Mac & Local Storage") {
@@ -739,11 +766,27 @@ struct SettingsView: View {
                         color: monitor.snapshot.smcSensors.available ? .green : .secondary
                     )
                 }
-                HStack {
+                LabeledContent("Saved Charger Profiles") {
+                    Text("\(monitor.savedProfiles.count)")
+                        .font(.system(.body, design: .monospaced))
+                        .monospacedDigit()
+                }
+                HStack(spacing: 8) {
                     Text("Saved profiles, sessions, and battery history are stored locally in Application Support.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
+                    Button("Copy System Info") {
+                        let info = """
+                        VoltScope: v\(updateService.currentVersion.description) (build \(buildNumber))
+                        Mac: \(monitor.snapshot.macProfile.displayName) (\(monitor.snapshot.macModel))
+                        macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
+                        AppleSMC: \(monitor.snapshot.smcSensors.available ? "Active" : "Unavailable")
+                        """
+                        AlertAndLaunchManager.shared.copyToClipboard(info)
+                        monitor.showToast("Copied system info to clipboard")
+                    }
+                    .controlSize(.small)
                     Button("Reveal Data Folder") {
                         NSWorkspace.shared.open(ChargerProfileStore.defaultDirectory())
                     }
