@@ -1,0 +1,433 @@
+import ChargerCore
+import Charts
+import SwiftUI
+
+struct BatteryDeepHealthView: View {
+    let monitor: PowerTelemetryMonitor
+
+    private static let dayFormatter: DateFormatter = {
+        let fmt = DateFormatter()
+        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.dateFormat = "yyyy-MM-dd"
+        return fmt
+    }()
+
+    var body: some View {
+        let b = monitor.snapshot.battery
+        let smc = monitor.snapshot.smcSensors
+        let assess = monitor.batteryHealth
+
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // 1. Top Battery Readout Strip
+                InstrumentReadoutStrip {
+                    MetricCell(
+                        "SoC (macOS / HW)",
+                        value: "\(b.socMacOS)%",
+                        detail: b.socHardware.map { "Hardware \($0)%" } ?? "HW N/A"
+                    )
+                    Divider()
+                    MetricCell(
+                        "Pack Health",
+                        value: String(format: "%.1f%%", b.healthPercent),
+                        detail: assess.conditionLabel,
+                        tint: b.healthPercent >= 80 ? .green : .orange,
+                        helpTerm: .qmax
+                    )
+                    Divider()
+                    MetricCell(
+                        "Cycle Count",
+                        value: "\(b.cycleCount)",
+                        detail: b.designCycleCount.map { "Design \($0)" } ?? "—"
+                    )
+                    Divider()
+                    MetricCell(
+                        "Cell Imbalance Δ",
+                        value: b.cellImbalanceMv.map { "\($0) mV" } ?? "—",
+                        detail: assess.imbalanceStatus,
+                        tint: (b.cellImbalanceMv ?? 0) > 40 ? .orange : .green,
+                        helpTerm: .cellImbalance
+                    )
+                    Divider()
+                    MetricCell(
+                        "Peak Temp",
+                        value: assess.peakBatteryTempC.map { String(format: "%.1f °C", $0) } ?? "—",
+                        detail: smc.available ? "SMC TB0T–2T active" : "Pack sensor",
+                        tint: (assess.peakBatteryTempC ?? 0) >= 40 ? .orange : .primary
+                    )
+                }
+
+                // 2. Pack Identity, Capacity & 3-Sensor SMC Temps
+                HStack(alignment: .top, spacing: 12) {
+                    InstrumentSection("Gas Gauge & Cell Chemistry") {
+                        VStack(spacing: 6) {
+                            KeyValueRow("Cell Vendor", b.cellVendor ?? "Not reported")
+                            KeyValueRow("Gas Gauge IC", b.deviceName ?? "Not reported")
+                            KeyValueRow("ChemID / FW", "\(b.chemID.map { String(format: "0x%X", $0) } ?? "—") · \(b.gasGaugeFirmwareVersion.map { String(format: "0x%X", $0) } ?? "—")")
+                            KeyValueRow("Manufacture Date", b.manufactureDate ?? "Not reported")
+                            if let firstUse = b.dateOfFirstUse {
+                                KeyValueRow("Date of First Use", firstUse)
+                            }
+                            KeyValueRow("Capacity (Max / Design)", "\(b.nominalChargeCapacityMah ?? b.rawMaxCapacityMah) / \(b.designCapacityMah) mAh")
+                            if b.trueRemainingCapacityMah != nil || b.absoluteCapacityMah != nil {
+                                KeyValueRow(
+                                    "True Rem. / Absolute Cap",
+                                    "\(b.trueRemainingCapacityMah.map { "\($0) mAh" } ?? "—") · \(b.absoluteCapacityMah.map { "\($0) mAh" } ?? "—")"
+                                )
+                            }
+                            KeyValueRow(
+                                "Pack Voltage / Current",
+                                "\(b.voltageMv.map { String(format: "%.3f V", Double($0) / 1000.0) } ?? "—") · \((b.instantAmperageMa ?? b.amperageMa).map { "\($0) mA" } ?? "—")"
+                            )
+                            if let bootMv = b.bootVoltageMv, bootMv > 0 {
+                                KeyValueRow("Boot Voltage", String(format: "%.3f V", Double(bootMv) / 1000.0))
+                            }
+                            if let emptyMin = b.avgTimeToEmptyMin {
+                                KeyValueRow("Gas-Gauge Time to Empty", emptyMin < 60 ? "\(emptyMin) min" : "\(emptyMin / 60)h \(emptyMin % 60)m")
+                            }
+                            if let hw = b.socHardware, abs(hw - b.socMacOS) >= 4 {
+                                KeyValueRow("Fuel-Gauge Drift", "macOS \(b.socMacOS)% vs HW \(hw)% (Δ\(abs(hw - b.socMacOS))%)", tint: .orange, helpTerm: .calibration)
+                            }
+                        }
+                    }
+
+                    InstrumentSection("Battery Temperature & Voltage Sensors") {
+                        VStack(spacing: 6) {
+                            KeyValueRow("TB0T (Sensor 0)", smc.batteryTemp0C.map { String(format: "%.2f °C", $0) } ?? "Not reported")
+                            KeyValueRow("TB1T (Sensor 1)", smc.batteryTemp1C.map { String(format: "%.2f °C", $0) } ?? "Not reported")
+                            KeyValueRow("TB2T (Sensor 2)", smc.batteryTemp2C.map { String(format: "%.2f °C", $0) } ?? "Not reported")
+                            Divider()
+                            KeyValueRow("BC1V / BC2V / BC3V", formatSMCBanks(smc))
+                            KeyValueRow("Pack Virtual Temp", b.virtualTemperatureC.map { String(format: "%.1f °C", $0) } ?? "Not reported")
+                            KeyValueRow("Daily SoC Range", (b.dailyMinSoc != nil && b.dailyMaxSoc != nil) ? "\(b.dailyMinSoc!)% – \(b.dailyMaxSoc!)%" : "Not reported")
+                        }
+                    }
+                }
+
+                // 3. Connected Bluetooth / HID Accessory Batteries
+                if !monitor.extended.accessoryBatteries.isEmpty {
+                    InstrumentSection("Connected Wireless / HID Accessory Batteries", trailing: "\(monitor.extended.accessoryBatteries.count) devices") {
+                        HStack(spacing: 12) {
+                            ForEach(monitor.extended.accessoryBatteries) { acc in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(acc.name).font(.caption.weight(.medium))
+                                    HStack {
+                                        Text("\(acc.batteryPercent)%")
+                                            .font(.system(.callout, design: .monospaced).weight(.semibold))
+                                            .foregroundStyle(acc.batteryPercent <= 20 ? .orange : .green)
+                                        Text(acc.transport).font(.caption2).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .padding(8)
+                                .background(Color(nsColor: .windowBackgroundColor))
+                                .clipShape(RoundedRectangle(cornerRadius: 5))
+                                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color(nsColor: .separatorColor), lineWidth: 0.5))
+                            }
+                            Spacer()
+                        }
+                    }
+                }
+
+                // 4. 3-Bank Cell Telemetry Table
+                InstrumentSection("Battery Cell Banks", trailing: "\(b.banks.count) banks", helpTerm: .weightedRa) {
+                    if b.banks.isEmpty {
+                        Text("Per-bank cell telemetry is not reported by this Mac.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Table(b.banks) {
+                            TableColumn("Bank") { bank in
+                                Text("Bank \(bank.bankIndex)").font(.system(.body, design: .monospaced).weight(.semibold))
+                            }
+                            .width(75)
+                            TableColumn("Cell Voltage") { bank in
+                                Text(bank.cellVoltageMv.map { "\($0) mV" } ?? "—")
+                                    .font(.system(.body, design: .monospaced))
+                                    .monospacedDigit()
+                            }
+                            TableColumn("Qmax") { bank in
+                                Text(bank.qmaxMah.map { "\($0) mAh" } ?? "—")
+                                    .font(.system(.body, design: .monospaced))
+                                    .monospacedDigit()
+                            }
+                            TableColumn("Weighted Ra") { bank in
+                                Text(bank.weightedRaMOhm.map { "\($0) mΩ" } ?? "—")
+                                    .font(.system(.body, design: .monospaced))
+                                    .monospacedDigit()
+                            }
+                            TableColumn("Chem Weighted Ra") { bank in
+                                Text(bank.chemicalWeightedRaMOhm.map { "\($0) mΩ" } ?? "—")
+                                    .font(.system(.body, design: .monospaced))
+                                    .monospacedDigit()
+                            }
+                            TableColumn("Time @ High SoC") { bank in
+                                Text(bank.timeAtHighSocSec.map { String(format: "%.1f hrs", Double($0) / 3600.0) } ?? "—")
+                                    .font(.system(.caption, design: .monospaced))
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                            }
+                            TableColumn("Ra Points") { bank in
+                                Text("\(bank.raTableMOhm.count) pts")
+                                    .font(.system(.caption, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .tableStyle(.inset(alternatesRowBackgrounds: true))
+                        .frame(minHeight: 120)
+                    }
+                }
+
+                // 5. 15-Point Ra00–Ra14 Impedance Curve Chart
+                let hasRa = b.banks.contains { !$0.raTableMOhm.isEmpty }
+                InstrumentSection("15-Point Internal Impedance Curve (Ra00–Ra14, mΩ)", helpTerm: .raTable) {
+                    if !hasRa {
+                        Text("Ra00–Ra14 impedance curves are not reported by this Mac.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Chart {
+                            ForEach(b.banks) { bank in
+                                ForEach(Array(bank.raTableMOhm.enumerated()), id: \.offset) { idx, ra in
+                                    LineMark(
+                                        x: .value("Point", idx),
+                                        y: .value("mΩ", ra),
+                                        series: .value("Bank", "Bank \(bank.bankIndex)")
+                                    )
+                                    .foregroundStyle(by: .value("Bank", "Bank \(bank.bankIndex)"))
+                                    .lineStyle(StrokeStyle(lineWidth: 1.5))
+                                }
+                            }
+                        }
+                        .chartYAxis {
+                            AxisMarks(position: .trailing) { val in
+                                AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                                    .foregroundStyle(Color(nsColor: .separatorColor))
+                                AxisValueLabel {
+                                    if let d = val.as(Int.self) {
+                                        Text("\(d) mΩ").font(.system(.caption2, design: .monospaced)).monospacedDigit()
+                                    }
+                                }
+                            }
+                        }
+                        .frame(height: 165)
+                    }
+                }
+
+                // 6. Sleep Drain & Wake-History Analyzer + Long-Term Health Trend
+                HStack(alignment: .top, spacing: 12) {
+                    InstrumentSection(
+                        "Sleep Drain & Wake History (24h)",
+                        trailing: "\(monitor.extended.sleepDrainEvents.count) sleep interval(s)",
+                        helpTerm: .darkWake
+                    ) {
+                        if monitor.extended.sleepDrainEvents.isEmpty {
+                            Text("No 5+ minute sleep intervals found in the last 24h pmset log.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Table(monitor.extended.sleepDrainEvents) {
+                                TableColumn("Sleep → Wake") { ev in
+                                    Text("\(ev.sleepStart.formatted(date: .omitted, time: .shortened))–\(ev.wakeEnd.formatted(date: .omitted, time: .shortened))")
+                                        .font(.system(.caption, design: .monospaced))
+                                }
+                                TableColumn("Drop") { ev in
+                                    Text("-\(ev.drainPercent)% (\(String(format: "%.1f%%/h", ev.drainPerHour)))")
+                                        .font(.system(.caption, design: .monospaced))
+                                        .foregroundStyle(ev.drainPerHour > 1.5 ? .orange : .green)
+                                }
+                                TableColumn("DarkWakes") { ev in
+                                    Text("\(ev.darkWakeCount)")
+                                        .font(.system(.caption, design: .monospaced))
+                                }
+                                .width(68)
+                                TableColumn("Wake Reason", value: \.wakeReason)
+                            }
+                            .tableStyle(.inset(alternatesRowBackgrounds: true))
+                            .frame(minHeight: 130)
+                        }
+                    }
+
+                    InstrumentSection(
+                        "Long-Term Battery Health Log",
+                        trailing: monitor.estimatedCyclesTo80.map { "~\($0) cycles to 80%" } ?? "\(monitor.batteryHistory.count) daily log(s)"
+                    ) {
+                        let datedHistory: [(date: Date, entry: BatteryHealthHistoryEntry)] = monitor.batteryHistory.compactMap { entry in
+                            guard let d = Self.dayFormatter.date(from: entry.dateString) else { return nil }
+                            return (d, entry)
+                        }
+
+                        VStack(alignment: .leading, spacing: 8) {
+                            if datedHistory.count >= 2 {
+                                Chart(datedHistory, id: \.entry.id) { pt in
+                                    LineMark(x: .value("Date", pt.date), y: .value("Health %", pt.entry.healthPercent))
+                                        .foregroundStyle(Color.green)
+                                        .lineStyle(StrokeStyle(lineWidth: 1.5))
+                                }
+                                .chartXAxis {
+                                    AxisMarks(values: .automatic(desiredCount: 4)) { _ in
+                                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                                            .foregroundStyle(Color(nsColor: .separatorColor).opacity(0.6))
+                                        AxisValueLabel(format: .dateTime.month(.abbreviated).day())
+                                            .font(.system(.caption2, design: .monospaced))
+                                    }
+                                }
+                                .frame(height: 110)
+                            } else if let latest = monitor.batteryHistory.first {
+                                KeyValueRow("Baseline Logged (\(latest.dateString))", String(format: "%.1f%% · %d mAh · %d cycles", latest.healthPercent, latest.maxCapacityMah, latest.cycleCount))
+                                Text("VoltScope logs one daily snapshot automatically to chart long-term capacity wear over months.")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            if !monitor.batteryHistory.isEmpty {
+                                HStack {
+                                    Spacer()
+                                    Button("Export Health CSV…") {
+                                        AlertAndLaunchManager.shared.saveTextFile(
+                                            defaultFilename: "voltscope-battery-history.csv",
+                                            content: monitor.exportBatteryHistoryCSV()
+                                        )
+                                        monitor.showToast("Exported battery health CSV")
+                                    }
+                                    .controlSize(.mini)
+                                }
+                            }
+                            Divider()
+                            // Guided Battery Calibration Assistant
+                            HStack {
+                                ExplainedLabel("Battery Calibration Assistant", term: .calibration, font: .caption.weight(.semibold))
+                                Spacer()
+                                if monitor.calibrationStep == 0 {
+                                    Button("Start Guide") { monitor.calibrationStep = 1 }
+                                        .controlSize(.small)
+                                } else {
+                                    Button("Reset") { monitor.calibrationStep = 0 }
+                                        .controlSize(.small)
+                                }
+                            }
+                            if monitor.calibrationStep > 0 {
+                                calibrationChecklist
+                            }
+                        }
+                    }
+                }
+
+                // 7. Lifetime Extremes & Safety Flags
+                HStack(alignment: .top, spacing: 12) {
+                    InstrumentSection("Lifetime Extremes") {
+                        if let lt = b.lifetime {
+                            VStack(spacing: 6) {
+                                KeyValueRow("Total Operating Time", lt.totalOperatingTimeMin.map { "\($0 / 60) hrs" } ?? "—")
+                                KeyValueRow(
+                                    "Temp Min / Avg / Max",
+                                    "\(lt.minTempC.map { String(format: "%.1f", $0) } ?? "—") / \(lt.avgTempC.map { String(format: "%.1f", $0) } ?? "—") / \(lt.maxTempC.map { String(format: "%.1f", $0) } ?? "—") °C"
+                                )
+                                KeyValueRow(
+                                    "Peak Charge / Discharge",
+                                    "\(lt.maxChargeCurrentMa.map { "\($0) mA" } ?? "—") / \(lt.maxDischargeCurrentMa.map { "\($0) mA" } ?? "—")"
+                                )
+                                KeyValueRow(
+                                    "Pack Voltage Min / Max",
+                                    "\(lt.minPackVoltageMv.map { "\($0) mV" } ?? "—") / \(lt.maxPackVoltageMv.map { "\($0) mV" } ?? "—")"
+                                )
+                            }
+                        } else {
+                            Text("LifetimeData not reported by this Mac.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    InstrumentSection("Safety Flags & Recommendations") {
+                        let pf = b.permanentFailureStatus ?? 0
+                        let dc = b.cellDisconnectCount ?? 0
+                        let upo = b.shutdownReason ?? 0
+                        VStack(alignment: .leading, spacing: 6) {
+                            KeyValueRow(
+                                "Permanent Failure Status",
+                                pf == 0 ? "OK (0 — No Lock)" : "FAULT (0x\(String(pf, radix: 16, uppercase: true)))",
+                                tint: pf == 0 ? .green : .red,
+                                helpTerm: .permanentFailure
+                            )
+                            KeyValueRow(
+                                "Cell Disconnect Count",
+                                dc == 0 ? "OK (0)" : "\(dc) event(s)",
+                                tint: dc == 0 ? .green : .orange,
+                                helpTerm: .cellDisconnect
+                            )
+                            KeyValueRow(
+                                "Shutdown Reason (UPO)",
+                                upo == 0 ? "Clean (0)" : "Code \(upo)",
+                                tint: upo == 0 ? .green : .orange,
+                                helpTerm: .upoShutdown
+                            )
+                            let statusFlags: String = [
+                                b.fullyCharged == true ? "Fully Charged" : nil,
+                                b.externalChargeCapable == true ? "Ext. Charge Capable" : nil,
+                                b.atCriticalLevel == true ? "CRITICAL LEVEL" : nil,
+                                b.hasDeadBatteryBootData == true ? "Dead-Batt Boot Logged" : nil
+                            ].compactMap { $0 }.joined(separator: " · ")
+                            if !statusFlags.isEmpty {
+                                KeyValueRow(
+                                    "Pack Status Flags",
+                                    statusFlags,
+                                    tint: b.atCriticalLevel == true ? .red : .secondary
+                                )
+                            }
+                            Divider()
+                            ForEach(assess.recommendations, id: \.self) { rec in
+                                Text("• \(rec)")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+            .padding(16)
+        }
+    }
+
+    private var calibrationChecklist: some View {
+        let steps = [
+            (1, "Charge to 100% and keep plugged in for 1 hour to balance all 3 cell banks."),
+            (2, "Unplug and discharge normally down to ~15% SoC."),
+            (3, "Plug back in and charge uninterrupted to 100%."),
+            (4, "Calibration complete — re-check macOS vs Hardware SoC and Cell ΔmV.")
+        ]
+        return VStack(alignment: .leading, spacing: 6) {
+            ForEach(steps, id: \.0) { idx, label in
+                HStack(alignment: .top, spacing: 6) {
+                    Image(systemName: monitor.calibrationStep > idx ? "checkmark.circle.fill" : (monitor.calibrationStep == idx ? "circle.inset.filled" : "circle"))
+                        .foregroundStyle(monitor.calibrationStep >= idx ? Color.accentColor : .secondary)
+                        .font(.caption)
+                    Text(label)
+                        .font(.caption)
+                        .foregroundStyle(monitor.calibrationStep == idx ? .primary : .secondary)
+                }
+            }
+            HStack(spacing: 8) {
+                Button("Back") {
+                    monitor.calibrationStep = max(1, monitor.calibrationStep - 1)
+                }
+                .disabled(monitor.calibrationStep <= 1)
+                Button(monitor.calibrationStep >= 4 ? "Done" : "Mark Step Complete") {
+                    if monitor.calibrationStep >= 4 {
+                        monitor.calibrationStep = 0
+                    } else {
+                        monitor.calibrationStep += 1
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .controlSize(.mini)
+            .padding(.top, 2)
+        }
+    }
+
+    private func formatSMCBanks(_ smc: SMCSensorSnapshot) -> String {
+        let vals = [smc.bank1Volts, smc.bank2Volts, smc.bank3Volts].map { v in
+            v.map { String(format: "%.3fV", $0) } ?? "—"
+        }
+        return vals.joined(separator: " / ")
+    }
+}

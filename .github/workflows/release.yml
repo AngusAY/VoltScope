@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            RAW="${{ inputs.version }}"
+          else
+            RAW="${GITHUB_REF_NAME}"
+          fi
+          CLEAN="${RAW#v}"
+          echo "raw=v${CLEAN}" >> "$GITHUB_OUTPUT"
+          echo "clean=${CLEAN}" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build and package universal VoltScope.app
+        run: |
+          ./scripts/build-app.sh \
+            --universal \
+            --version "${{ steps.version.outputs.clean }}" \
+            --build "${{ github.run_number }}" \
+            --package
+
+      - name: List release artifacts
+        run: ls -lh dist/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.raw }}
+          name: VoltScope ${{ steps.version.outputs.raw }}
+          generate_release_notes: true
+          files: |
+            dist/VoltScope-${{ steps.version.outputs.clean }}-universal.dmg
+            dist/VoltScope-${{ steps.version.outputs.clean }}-universal.zip
+            dist/SHA256SUMS.txt

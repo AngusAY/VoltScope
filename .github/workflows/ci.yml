@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "site/**"
+      - "*.md"
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - "site/**"
+      - "*.md"
+
+jobs:
+  build-and-test:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Swift version
+        run: swift --version
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build release app bundle
+        run: ./scripts/build-app.sh --version 1.0.0
+
+      - name: Verify code signature
+        run: codesign --verify --deep --strict dist/VoltScope.app

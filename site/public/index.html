@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VoltScope — Precision USB-PD, Cable &amp; Battery Bench Instrument for macOS</title>
+  <meta name="description" content="Native macOS bench instrument for inspecting USB-PD / MagSafe 3 chargers, cables, port controllers, battery cells, AppleSMC sensors, and opt-in hardware charge limiting.">
+  <link rel="canonical" href="https://voltscope.angusay.org/">
+  <meta property="og:title" content="VoltScope — macOS Charger, Cable &amp; Battery Bench Instrument">
+  <meta property="og:description" content="Decode 32-bit USB-PD 3.0/3.1/3.2 PDOs &amp; RDOs, inspect 3-bank battery cells &amp; AppleSMC sensors, grade chargers 0–100 (S–F), and control charge limits locally on macOS 14+.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://voltscope.angusay.org/">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="/">
+        <img src="/favicon.svg" alt="VoltScope icon">
+        <span>VoltScope</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#rubric">Scoring Rubric</a>
+        <a href="#privacy">Privacy &amp; Safety</a>
+        <a href="#cli">CLI &amp; Build</a>
+        <a href="https://github.com/AngusAY/VoltScope" target="_blank" rel="noopener">GitHub</a>
+        <a class="nav-cta" href="https://github.com/AngusAY/VoltScope/releases/latest" target="_blank" rel="noopener">Releases</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <p class="eyebrow"><span class="pulse-dot"></span> Native macOS 14+ · Swift 6 · Open Source (MIT)</p>
+          <h1>Precision power telemetry for your Mac.</h1>
+          <p class="hero-lead">
+            VoltScope is a native macOS bench instrument for inspecting USB-PD &amp; MagSafe 3 chargers, cables, port controllers, 3-bank battery cells, and AppleSMC sensors — read-only by default, with an opt-in hardware charge limiter.
+          </p>
+          <div class="hero-actions">
+            <a id="download-btn" class="btn btn-primary" href="https://github.com/AngusAY/VoltScope/releases/latest">
+              <span id="download-label">Download for macOS</span>
+            </a>
+            <a class="btn btn-secondary" href="https://github.com/AngusAY/VoltScope" target="_blank" rel="noopener">
+              View on GitHub
+            </a>
+          </div>
+          <div class="release-meta">
+            <span id="release-version">Latest: v1.0.0</span>
+            <span id="release-asset">Universal (Apple Silicon &amp; Intel)</span>
+            <a href="https://github.com/AngusAY/VoltScope/releases" target="_blank" rel="noopener">All releases &amp; SHA-256</a>
+          </div>
+        </div>
+
+        <aside class="bench-card" aria-label="VoltScope live telemetry preview">
+          <div class="bench-topbar">
+            <div class="window-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span class="bench-title">VoltScope · Live USB-PD Bench</span>
+            <span class="grade-pill">GRADE S · 96/100</span>
+          </div>
+
+          <div class="telemetry-strip">
+            <div class="metric-box">
+              <div class="metric-label">DC-IN</div>
+              <div class="metric-val green">94.8 W</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">VBUS / IBUS</div>
+              <div class="metric-val">20.1V · 4.7A</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">BATTERY</div>
+              <div class="metric-val blue">+76.2 W</div>
+            </div>
+          </div>
+
+          <div class="pdo-list">
+            <div class="pdo-row">
+              <span>PDO #1 · Fixed 5.0V / 3.0A (15W)</span>
+              <span class="pdo-tag">SPR</span>
+            </div>
+            <div class="pdo-row">
+              <span>PDO #4 · Fixed 15.0V / 3.0A (45W)</span>
+              <span class="pdo-tag">SPR</span>
+            </div>
+            <div class="pdo-row active">
+              <span>PDO #5 · Fixed 20.0V / 5.0A (100W)</span>
+              <span class="pdo-tag">ACTIVE RDO</span>
+            </div>
+            <div class="pdo-row">
+              <span>PDO #6 · APDO 5.0–21.0V / 5.0A</span>
+              <span class="pdo-tag">PPS</span>
+            </div>
+          </div>
+
+          <div class="bench-footer">
+            <span>SMC: TB0T 31.4°C · PDTR 94.8W</span>
+            <span>Read-Only · 0 sudo</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Built like a hardware lab tool, designed for macOS.</h2>
+          <p>Zero Electron overhead, zero cloud accounts, and graceful degradation across Apple Silicon (M1–M4+) and Intel Macs.</p>
+        </div>
+
+        <div class="feature-grid">
+          <article class="card">
+            <div class="card-kicker">USB-PD 3.0 / 3.1 / 3.2</div>
+            <h3>Full PDO &amp; RDO Decoding</h3>
+            <p>Inspects raw 32-bit SPR, EPR (up to 240W), PPS, and AVS Power Data Objects alongside the active Request Data Object negotiated by your Mac.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-kicker">Battery &amp; AppleSMC</div>
+            <h3>3-Bank Cell Forensics</h3>
+            <p>Reads per-cell voltages, Qmax, WeightedRa, Ra00–Ra14 impedance tables, and AppleSMC thermal &amp; power rails (TB0T–TB2T, PDTR, PSTR, VD0R, ID0R) without sudo.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-kicker">Charging Intelligence</div>
+            <h3>Bottleneck &amp; 30s Stress Test</h3>
+            <p>Explains active charging bottlenecks, tracks CC/CV phase &amp; C-rate, integrates session Wh &amp; waste heat, and runs 30-second voltage-sag stress tests.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-kicker">Cable &amp; Port Lab</div>
+            <h3>Cable A/B &amp; USB-C Flip Tests</h3>
+            <p>Compare cables side-by-side, verify plug orientation and active USB-C port controller state, and detect slow-charge or ILIM backoffs.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-kicker">Opt-In Hardware Control</div>
+            <h3>Active Charge Limiter</h3>
+            <p>Disabled by default. Opt in via Settings for Sailing Mode hysteresis, Heat Protection, Force Discharge (CHIE), MagSafe 3 LED control (ACLC), and 1-click Emergency Reset.</p>
+          </article>
+
+          <article class="card">
+            <div class="card-kicker">Menu Bar &amp; Updates</div>
+            <h3>Customizable HUD &amp; Updates</h3>
+            <p>6 menu bar presets (Stacked, Live Graph, Radial Dial, Detailed) plus a zero-dependency GitHub Releases update checker that stays silent unless you ask.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="rubric" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Transparent 0–100 (S–F) Charger Quality Rubric</h2>
+          <p>Every connected charger is scored across five measurable electrical and protocol dimensions — no black-box ratings.</p>
+        </div>
+
+        <div class="rubric-list">
+          <div class="rubric-item">
+            <div class="rubric-pts">35 pts</div>
+            <h3>Power Headroom</h3>
+            <p>Max negotiated wattage compared to your exact Mac model's fast-charge target.</p>
+          </div>
+          <div class="rubric-item">
+            <div class="rubric-pts">25 pts</div>
+            <h3>PD Capability</h3>
+            <p>5/9/15/20V ladder, 28V+ EPR bonus, PPS/AVS programmable supply, and dedicated wall power.</p>
+          </div>
+          <div class="rubric-item">
+            <div class="rubric-pts">15 pts</div>
+            <h3>Protocol Integrity</h3>
+            <p>Zero capability mismatches, hard resets, overcurrent events, or slow-charge backoffs.</p>
+          </div>
+          <div class="rubric-item">
+            <div class="rubric-pts">15 pts</div>
+            <h3>Electrical Stability</h3>
+            <p>VBUS regulation/sag vs PDO nominal (±5% tolerance), efficiency, and stress test stability.</p>
+          </div>
+          <div class="rubric-item">
+            <div class="rubric-pts">10 pts</div>
+            <h3>Identity</h3>
+            <p>Valid USB-PD manufacturer, model name, VID/PID, adapter ID, and authentication metadata.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="privacy" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Read-Only by Default. Private by Design.</h2>
+          <p>Built for engineers who audit what runs on their Mac.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-kicker">Zero Background Telemetry</div>
+            <h3>Local-First Networking</h3>
+            <p>
+              All hardware telemetry runs locally via unprivileged IOKit APIs with zero analytics or tracking.
+              Built-in update checks (<strong>VoltScope → Check for Updates…</strong>) are manual by default and only query <code>api.github.com</code> when triggered or when you explicitly enable daily checks in Settings.
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card-kicker">Auditable Helper</div>
+            <h3>Anti-Brick SMC Failsafes</h3>
+            <p>
+              The optional <code>voltscope-smc</code> helper uses an exact 80-byte AppleSMC C-ABI, probes key RW permissions at runtime before writing, supports Restore on Quit, and exposes a 1-click <strong>Emergency Reset SMC Charging</strong> safeguard.
+            </p>
+          </div>
+        </div>
+
+        <div class="notice-box">
+          <h3>First-Launch Note (Ad-Hoc Signed Releases)</h3>
+          <p>
+            Pre-built GitHub Releases are currently ad-hoc signed without an Apple Developer ID certificate. If macOS Gatekeeper warns on first launch after dragging <code>VoltScope.app</code> to <code>/Applications</code>, either Right-Click → <strong>Open</strong> or clear the quarantine attribute:
+          </p>
+          <div class="code-block">
+            <button class="copy-btn" type="button" data-copy="gatekeeper-cmd">Copy</button>
+            <pre id="gatekeeper-cmd">xattr -dr com.apple.quarantine /Applications/VoltScope.app</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="cli" class="section">
+      <div class="container">
+        <div class="section-head">
+          <h2>Embedded CLI &amp; Build from Source</h2>
+          <p>Pipe live JSON snapshots into Raycast, SketchyBar, or shell scripts, or compile directly with Swift 6.</p>
+        </div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-kicker">Scriptable CLI</div>
+            <h3>voltscope-cli &amp; voltscope-smc</h3>
+            <div class="code-block">
+              <button class="copy-btn" type="button" data-copy="cli-cmd">Copy</button>
+              <pre id="cli-cmd"># Redacted human-readable summary
+/Applications/VoltScope.app/Contents/Helpers/voltscope-cli --summary
+
+# Structured JSON snapshot (for Raycast / SketchyBar)
+/Applications/VoltScope.app/Contents/Helpers/voltscope-cli --json --redact
+
+# Decoded USB-PD PDO/APDO &amp; active RDO table
+/Applications/VoltScope.app/Contents/Helpers/voltscope-cli --pdos</pre>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-kicker">Swift 6 · macOS 14+</div>
+            <h3>Build Locally from Source</h3>
+            <div class="code-block">
+              <button class="copy-btn" type="button" data-copy="build-cmd">Copy</button>
+              <pre id="build-cmd">git clone https://github.com/AngusAY/VoltScope.git
+cd VoltScope
+swift test
+./scripts/build-app.sh
+open dist/VoltScope.app</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>VoltScope</strong> · Created by <a href="https://www.angusay.org" target="_blank" rel="noopener">Angus</a> · MIT License
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/AngusAY/VoltScope" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/AngusAY/VoltScope/releases" target="_blank" rel="noopener">Releases</a>
+        <a href="https://github.com/AngusAY/VoltScope/blob/main/SECURITY.md" target="_blank" rel="noopener">Security Policy</a>
+        <a href="https://www.angusay.org/support-me" target="_blank" rel="noopener">Support</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>

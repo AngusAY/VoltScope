@@ -1,0 +1,79 @@
+(() => {
+  const REPO = "AngusAY/VoltScope";
+  const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
+  const FALLBACK_URL = `https://github.com/${REPO}/releases/latest`;
+
+  const downloadBtn = document.getElementById("download-btn");
+  const downloadLabel = document.getElementById("download-label");
+  const releaseVersionEl = document.getElementById("release-version");
+  const releaseAssetEl = document.getElementById("release-asset");
+
+  function formatBytes(bytes) {
+    if (!bytes || bytes <= 0) return "";
+    const mb = bytes / (1024 * 1024);
+    return `${mb.toFixed(1)} MB`;
+  }
+
+  function pickBestAsset(assets) {
+    if (!Array.isArray(assets) || assets.length === 0) return null;
+    const dmgs = assets.filter((a) => a.name && a.name.toLowerCase().endsWith(".dmg"));
+    const uniDmg = dmgs.find((a) => a.name.toLowerCase().includes("universal"));
+    if (uniDmg) return uniDmg;
+    if (dmgs[0]) return dmgs[0];
+    const zips = assets.filter((a) => a.name && a.name.toLowerCase().endsWith(".zip"));
+    const uniZip = zips.find((a) => a.name.toLowerCase().includes("universal"));
+    return uniZip || zips[0] || null;
+  }
+
+  async function hydrateLatestRelease() {
+    if (!downloadBtn) return;
+    try {
+      const res = await fetch(RELEASE_API, {
+        headers: { Accept: "application/vnd.github+json" }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const tag = data.tag_name || "v1.0.0";
+      const asset = pickBestAsset(data.assets);
+
+      if (releaseVersionEl) {
+        releaseVersionEl.textContent = `Latest: ${tag}`;
+      }
+
+      if (asset && asset.browser_download_url) {
+        downloadBtn.href = asset.browser_download_url;
+        if (downloadLabel) {
+          downloadLabel.textContent = `Download VoltScope ${tag}`;
+        }
+        if (releaseAssetEl) {
+          const sizeStr = formatBytes(asset.size);
+          releaseAssetEl.textContent = sizeStr ? `${asset.name} (${sizeStr})` : asset.name;
+        }
+      } else {
+        downloadBtn.href = data.html_url || FALLBACK_URL;
+      }
+    } catch {
+      // Keep graceful static fallback link to GitHub Releases.
+    }
+  }
+
+  document.querySelectorAll("[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const targetId = btn.getAttribute("data-copy");
+      const codeEl = document.getElementById(targetId);
+      if (!codeEl) return;
+      try {
+        await navigator.clipboard.writeText(codeEl.textContent.trim());
+        const prev = btn.textContent;
+        btn.textContent = "Copied";
+        setTimeout(() => {
+          btn.textContent = prev;
+        }, 1600);
+      } catch {
+        btn.textContent = "Failed";
+      }
+    });
+  });
+
+  hydrateLatestRelease();
+})();

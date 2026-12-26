@@ -1,0 +1,46 @@
+// swift-tools-version: 6.0
+import PackageDescription
+
+let package = Package(
+    name: "VoltScope",
+    platforms: [
+        .macOS(.v14)
+    ],
+    products: [
+        .library(name: "ChargerCore", targets: ["ChargerCore"]),
+        .executable(name: "VoltScope", targets: ["VoltScope"]),
+        .executable(name: "voltscope-smc", targets: ["voltscope-smc"]),
+        .executable(name: "voltscope-cli", targets: ["voltscope-cli"])
+    ],
+    targets: [
+        .target(
+            name: "ChargerCore",
+            linkerSettings: [
+                .linkedFramework("IOKit"),
+                .linkedFramework("Foundation"),
+                .linkedFramework("ServiceManagement")
+            ]
+        ),
+        .executableTarget(
+            name: "voltscope-smc",
+            dependencies: ["ChargerCore"]
+        ),
+        .executableTarget(
+            name: "voltscope-cli",
+            dependencies: ["ChargerCore"]
+        ),
+        .executableTarget(
+            name: "VoltScope",
+            dependencies: ["ChargerCore"],
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("ServiceManagement"),
+                .linkedFramework("UserNotifications")
+            ]
+        ),
+        .testTarget(
+            name: "ChargerCoreTests",
+            dependencies: ["ChargerCore"]
+        )
+    ]
+)
