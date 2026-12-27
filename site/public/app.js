@@ -37,7 +37,7 @@
       const asset = pickBestAsset(data.assets);
 
       if (releaseVersionEl) {
-        releaseVersionEl.textContent = `Latest: ${tag}`;
+        releaseVersionEl.textContent = tag;
       }
 
       if (asset && asset.browser_download_url) {
@@ -47,7 +47,7 @@
         }
         if (releaseAssetEl) {
           const sizeStr = formatBytes(asset.size);
-          releaseAssetEl.textContent = sizeStr ? `${asset.name} (${sizeStr})` : asset.name;
+          releaseAssetEl.textContent = sizeStr ? `Universal · ${sizeStr}` : "Universal DMG";
         }
       } else {
         downloadBtn.href = data.html_url || FALLBACK_URL;
@@ -57,6 +57,27 @@
     }
   }
 
+  // Interactive sample instrument tabs
+  const tabs = document.querySelectorAll("[data-tab]");
+  const panels = document.querySelectorAll(".tab-panel");
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      const target = tab.getAttribute("data-tab");
+      tabs.forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle("is-active", active);
+        t.setAttribute("aria-selected", String(active));
+      });
+      panels.forEach((panel) => {
+        const active = panel.id === `panel-${target}`;
+        panel.classList.toggle("is-active", active);
+        panel.hidden = !active;
+      });
+    });
+  });
+
+  // Copy buttons
   document.querySelectorAll("[data-copy]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const targetId = btn.getAttribute("data-copy");

@@ -8,9 +8,22 @@
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
+  <header class="site-header">
+    <div class="wrap nav">
+      <a class="brand" href="/">
+        <img src="/favicon.svg" alt="VoltScope icon" width="24" height="24">
+        <span class="brand-name">VoltScope</span>
+        <span class="brand-tag">macOS</span>
+      </a>
+    </div>
+  </header>
   <main class="wrap not-found">
-    <h1>404 — Page not found</h1>
-    <p style="color: var(--text-muted); margin-bottom: 20px;">This path does not exist on voltscope.angusay.org.</p>
+    <div class="kicker">
+      <span class="dot" aria-hidden="true"></span>
+      <span>HTTP 404</span>
+    </div>
+    <h1 style="font-size: 32px; letter-spacing: -0.025em; margin: 0 0 10px;">Page not found</h1>
+    <p style="color: var(--text-muted); margin: 0 0 24px;">This path does not exist on voltscope.angusay.org.</p>
     <div class="actions">
       <a class="btn btn-primary" href="/">Back to VoltScope</a>
       <a class="btn btn-secondary" href="https://github.com/AngusAY/VoltScope">GitHub</a>
