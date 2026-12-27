@@ -713,12 +713,6 @@ struct SettingsView: View {
                         .controlSize(.small)
                         .disabled(!updateService.canCheckForUpdates)
 
-                        if updateService.isSparkleAvailable {
-                            Text("In-app updates via Sparkle")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-
                         Spacer()
 
                         if let checked = updateService.lastCheckedAt {
@@ -729,21 +723,6 @@ struct SettingsView: View {
                     }
                 }
                 .padding(.vertical, 4)
-            }
-
-            Section("Links") {
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
-                    spacing: 8
-                ) {
-                    aboutLinkTile(title: "Project Page", subtitle: "voltscope.angusay.org", systemImage: "globe", url: UpdateChecker.websiteURL)
-                    aboutLinkTile(title: "Source Code", subtitle: "github.com/AngusAY/VoltScope", systemImage: "chevron.left.forwardslash.chevron.right", url: UpdateChecker.repositoryURL)
-                    aboutLinkTile(title: "Releases", subtitle: "Changelog & checksums", systemImage: "shippingbox", url: releasesURL)
-                    aboutLinkTile(title: "Report Issue", subtitle: "Bugs & feature requests", systemImage: "exclamationmark.bubble", url: issuesURL)
-                    aboutLinkTile(title: "Security Policy", subtitle: "SECURITY.md", systemImage: "lock.shield", url: securityURL)
-                    aboutLinkTile(title: "MIT License", subtitle: "LICENSE", systemImage: "doc.text", url: licenseURL)
-                }
-                .padding(.vertical, 2)
             }
 
             Section("Developer") {
@@ -764,6 +743,21 @@ struct SettingsView: View {
                         Link("Support", destination: supportURL)
                             .font(.callout)
                     }
+                }
+                .padding(.vertical, 2)
+            }
+
+            Section("Links") {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                    spacing: 8
+                ) {
+                    aboutLinkTile(title: "Project Page", subtitle: "voltscope.angusay.org", systemImage: "globe", url: UpdateChecker.websiteURL)
+                    aboutLinkTile(title: "Source Code", subtitle: "github.com/AngusAY/VoltScope", systemImage: "chevron.left.forwardslash.chevron.right", url: UpdateChecker.repositoryURL)
+                    aboutLinkTile(title: "Releases", subtitle: "Changelog & checksums", systemImage: "shippingbox", url: releasesURL)
+                    aboutLinkTile(title: "Report Issue", subtitle: "Bugs & feature requests", systemImage: "exclamationmark.bubble", url: issuesURL)
+                    aboutLinkTile(title: "Security Policy", subtitle: "SECURITY.md", systemImage: "lock.shield", url: securityURL)
+                    aboutLinkTile(title: "MIT License", subtitle: "LICENSE", systemImage: "doc.text", url: licenseURL)
                 }
                 .padding(.vertical, 2)
             }
