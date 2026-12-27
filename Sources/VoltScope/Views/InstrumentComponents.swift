@@ -146,7 +146,7 @@ struct ScoreArc: View {
     private var strokeColor: Color {
         guard connected else { return Color(nsColor: .tertiaryLabelColor) }
         switch grade {
-        case .s, .a: return .green
+        case .a: return .green
         case .b: return .accentColor
         case .c: return .orange
         case .d, .f: return .red

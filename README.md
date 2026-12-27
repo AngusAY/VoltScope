@@ -9,7 +9,7 @@
 
 - **100% Read-Only by Default**: Full charger telemetry, 32-bit USB-PD 3.0/3.1/3.2 (SPR/EPR/PPS/AVS) PDO & RDO decoding, 3-bank battery cell forensics (`CellVoltage`, `Qmax`, `WeightedRa`, `Ra00`–`Ra14`), `AppleSMC` sensors (`TB0T`/`TB1T`/`TB2T`, `PDTR`, `PSTR`, `VD0R`, `ID0R`, `BC1V`–`BC3V`), and `IOPM` power assertions run with **zero `sudo`** and **zero background network traffic** by default.
 - **Built-In Update Checker**: Manual **VoltScope → Check for Updates…** (plus an opt-in daily check toggle in Settings → General, OFF by default) queries GitHub Releases directly with zero third-party telemetry.
-- **Transparent 0–100 (S–F) Charger Quality Rubric**:
+- **Transparent 0–100 (A–F) Charger Quality Rubric**:
   - **Power Headroom for This Mac (35 pts)**: Max negotiated wattage vs your Mac model's fast-charge target (customizable in Settings).
   - **USB-PD Capability & Modernity (25 pts)**: Voltage ladder (5/9/15/20V + 28V+ EPR bonus), programmable supply (SPR PPS / SPR AVS / EPR AVS), PD spec revision, dedicated wall power (`Unconstrained Power`).
   - **Protocol & Negotiation Integrity (15 pts)**: Zero capability mismatches, hard resets, short detects, overcurrent events, SRDO/SRDY rejects, or ILIM/slow-charge backoffs.

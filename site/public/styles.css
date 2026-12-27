@@ -828,13 +828,13 @@ code {
   margin-right: 4px;
 }
 
-.g-item.g-s {
+.g-item.g-a {
   color: var(--accent);
   background: var(--accent-soft);
   border-color: var(--accent-border);
 }
 
-.g-item.g-s strong {
+.g-item.g-a strong {
   color: var(--accent);
 }
 

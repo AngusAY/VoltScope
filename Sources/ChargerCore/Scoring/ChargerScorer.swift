@@ -1,9 +1,8 @@
 import Foundation
 
-// MARK: - Charger Quality Score (0–100 / Grades S–F)
+// MARK: - Charger Quality Score (0–100 / Grades A–F)
 
 public enum ChargerGrade: String, Sendable, Codable, CaseIterable {
-    case s = "S"
     case a = "A"
     case b = "B"
     case c = "C"
@@ -12,13 +11,25 @@ public enum ChargerGrade: String, Sendable, Codable, CaseIterable {
 
     public static func from(score: Int) -> ChargerGrade {
         switch score {
-        case 92...100: return .s
-        case 82..<92: return .a
-        case 70..<82: return .b
-        case 55..<70: return .c
-        case 40..<55: return .d
+        case 90...100: return .a
+        case 80..<90: return .b
+        case 70..<80: return .c
+        case 60..<70: return .d
         default: return .f
         }
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        if raw == "S" {
+            self = .a
+            return
+        }
+        guard let grade = ChargerGrade(rawValue: raw) else {
+            throw DecodingError.dataCorruptedError(in: container, debugDescription: "Invalid ChargerGrade: \(raw)")
+        }
+        self = grade
     }
 }
 
@@ -571,8 +582,7 @@ public enum ChargerScorer {
             headline = "On Battery — connect a charger to score"
         } else {
             switch grade {
-            case .s: headline = "Great match for \(snapshot.macProfile.displayName)"
-            case .a: headline = "Strong daily charger with solid headroom"
+            case .a: headline = "Great match for \(snapshot.macProfile.displayName)"
             case .b: headline = "Capable charger with minor headroom or feature limits"
             case .c: headline = "Adequate for light use; slows under heavy load"
             case .d: headline = "Underpowered or unstable for this Mac"

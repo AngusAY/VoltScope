@@ -81,12 +81,12 @@ struct ChargerScorerAndAdvisorsTests {
         )
     }
 
-    @Test("5-Axis ChargerScorer grades 96W Apple charger as A/S and detects 3A bottleneck")
+    @Test("5-Axis ChargerScorer grades 96W Apple charger as A/B and detects 3A bottleneck")
     func scorerAndBottleneck() {
         let strong = makeSampleSnapshot()
         let report = ChargerScorer.evaluate(snapshot: strong)
-        #expect(report.totalScore >= 82)
-        #expect(report.grade == .s || report.grade == .a)
+        #expect(report.totalScore >= 80)
+        #expect(report.grade == .a || report.grade == .b)
         #expect(report.axes.count == 5)
 
         let intel = ChargingIntelligenceAnalyzer().analyze(snapshot: strong)
