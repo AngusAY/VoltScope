@@ -669,6 +669,14 @@ struct SettingsView: View {
 
     private var aboutTab: some View {
         let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1"
+        let versionString = "v\(updateService.currentVersion.description) (\(buildNumber))"
+        #if arch(arm64)
+        let archString = "arm64"
+        #elseif arch(x86_64)
+        let archString = "x86_64"
+        #else
+        let archString = "unknown"
+        #endif
         let releasesURL = UpdateChecker.repositoryURL.appendingPathComponent("releases")
         let issuesURL = UpdateChecker.repositoryURL.appendingPathComponent("issues")
         let securityURL = UpdateChecker.repositoryURL.appendingPathComponent("blob/main/SECURITY.md")
@@ -676,115 +684,149 @@ struct SettingsView: View {
 
         return Form {
             Section {
-                HStack(spacing: 14) {
-                    Image(systemName: "bolt.circle.fill")
-                        .font(.system(size: 44))
-                        .foregroundStyle(Color.accentColor)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 8) {
-                            Text("VoltScope")
-                                .font(.title2.weight(.semibold))
-                            StatusBadge(text: "v\(updateService.currentVersion.description) (\(buildNumber))", color: .accentColor)
-                            StatusBadge(text: "Local Only", color: .green)
+                VStack(alignment: .leading, spacing: 12) {
+                    HStack(alignment: .center, spacing: 14) {
+                        if let appIcon = NSApp.applicationIconImage {
+                            Image(nsImage: appIcon)
+                                .resizable()
+                                .interpolation(.high)
+                                .frame(width: 60, height: 60)
+                                .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        } else {
+                            Image(systemName: "bolt.circle.fill")
+                                .font(.system(size: 52))
+                                .foregroundStyle(Color.accentColor)
                         }
-                        Text("Precision USB-PD, MagSafe, Cable & Battery Bench Instrument for macOS")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                        Text("Created by Angus AY · MIT License · Native Swift 6")
-                            .font(.caption)
-                            .foregroundStyle(.tertiary)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack(spacing: 8) {
+                                Text("VoltScope")
+                                    .font(.title2.weight(.semibold))
+                                StatusBadge(text: versionString, color: .accentColor)
+                                StatusBadge(text: "Local Only", color: .green)
+                            }
+                            Text("USB-PD, MagSafe 3, cable & battery bench instrument for macOS.")
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                            Text("Native Swift 6 · MIT License · Zero Telemetry")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    Spacer()
-                    Button(updateService.isChecking ? "Checking…" : "Check for Updates") {
-                        updateService.checkForUpdates(userInitiated: true)
+
+                    Divider()
+
+                    HStack(spacing: 10) {
+                        Button(updateService.isChecking ? "Checking…" : "Check for Updates") {
+                            updateService.checkForUpdates(userInitiated: true)
+                        }
+                        .controlSize(.small)
+                        .disabled(updateService.isChecking)
+
+                        if updateService.isChecking {
+                            ProgressView().controlSize(.small)
+                        } else if case let .updateAvailable(release) = updateService.state {
+                            Button("Download v\(release.version.description)") {
+                                updateService.openDownload(release)
+                            }
+                            .controlSize(.small)
+                            .buttonStyle(.borderedProminent)
+                        } else if case .upToDate = updateService.state {
+                            Label("Up to date", systemImage: "checkmark.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.green)
+                        } else if case let .error(msg) = updateService.state {
+                            Label(msg, systemImage: "exclamationmark.triangle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                                .lineLimit(1)
+                        }
+
+                        Spacer()
+
+                        if let checked = updateService.lastCheckedAt {
+                            Text("Checked \(checked.formatted(date: .abbreviated, time: .shortened))")
+                                .font(.caption)
+                                .foregroundStyle(.tertiary)
+                        }
                     }
-                    .controlSize(.small)
-                    .disabled(updateService.isChecking)
                 }
                 .padding(.vertical, 4)
             }
 
-            Section("Project") {
-                LabeledContent("Project Page") {
-                    Link("voltscope.angusay.org", destination: UpdateChecker.websiteURL)
+            Section("Links") {
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                    spacing: 8
+                ) {
+                    aboutLinkTile(title: "Project Page", subtitle: "voltscope.angusay.org", systemImage: "globe", url: UpdateChecker.websiteURL)
+                    aboutLinkTile(title: "Source Code", subtitle: "github.com/AngusAY/VoltScope", systemImage: "chevron.left.forwardslash.chevron.right", url: UpdateChecker.repositoryURL)
+                    aboutLinkTile(title: "Releases", subtitle: "Changelog & checksums", systemImage: "shippingbox", url: releasesURL)
+                    aboutLinkTile(title: "Report Issue", subtitle: "Bugs & feature requests", systemImage: "exclamationmark.bubble", url: issuesURL)
+                    aboutLinkTile(title: "Security Policy", subtitle: "SECURITY.md", systemImage: "lock.shield", url: securityURL)
+                    aboutLinkTile(title: "MIT License", subtitle: "LICENSE", systemImage: "doc.text", url: licenseURL)
                 }
-                LabeledContent("GitHub Project") {
-                    Link("github.com/AngusAY/VoltScope", destination: UpdateChecker.repositoryURL)
-                }
-                LabeledContent("Releases & Changelog") {
-                    Link("github.com/AngusAY/VoltScope/releases", destination: releasesURL)
-                }
-                LabeledContent("Report an Issue") {
-                    Link("github.com/AngusAY/VoltScope/issues", destination: issuesURL)
-                }
-                LabeledContent("Security & Privacy Policy") {
-                    Link("SECURITY.md", destination: securityURL)
-                }
+                .padding(.vertical, 2)
             }
 
             Section("Developer") {
-                LabeledContent("Created By") {
-                    Text("Angus AY")
-                        .fontWeight(.medium)
-                }
-                LabeledContent("Website") {
-                    if let url = URL(string: "https://www.angusay.org") {
-                        Link("www.angusay.org", destination: url)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Angus AY")
+                            .fontWeight(.medium)
+                        Text("Built independently for accurate Mac charging diagnostics.")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if let siteURL = URL(string: "https://www.angusay.org") {
+                        Link("Website", destination: siteURL)
+                            .font(.callout)
+                    }
+                    if let supportURL = URL(string: "https://www.angusay.org/support-me") {
+                        Link("Support", destination: supportURL)
+                            .font(.callout)
                     }
                 }
-                LabeledContent("Support") {
-                    if let url = URL(string: "https://www.angusay.org/support-me") {
-                        Link("www.angusay.org/support-me", destination: url)
-                    }
-                }
-                LabeledContent("License") {
-                    Link("MIT License", destination: licenseURL)
-                }
+                .padding(.vertical, 2)
             }
 
-            Section("Privacy & Architecture") {
-                Text("VoltScope inspects USB-PD / MagSafe 3 chargers, cables, port controllers, 3-bank battery cells, and AppleSMC sensors locally via read-only macOS IOKit APIs with zero sudo and zero analytics.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                Text("Update checks are opt-in and only query GitHub Releases (api.github.com) when manually triggered or when daily checks are enabled in Settings → General. Hardware charge limiting is disabled by default behind Settings → Charge Limiter.")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-            }
-
-            Section("This Mac & Local Storage") {
+            Section("This Mac & Diagnostics") {
                 LabeledContent("Mac Model") {
                     Text("\(monitor.snapshot.macProfile.displayName) (\(monitor.snapshot.macModel))")
                         .font(.system(.body, design: .monospaced))
                 }
-                LabeledContent("macOS Version") {
-                    Text(ProcessInfo.processInfo.operatingSystemVersionString)
+                LabeledContent("macOS & Arch") {
+                    Text("\(ProcessInfo.processInfo.operatingSystemVersionString) · \(archString)")
                         .font(.system(.caption, design: .monospaced))
                 }
-                LabeledContent("AppleSMC Read-Only Sensors") {
+                LabeledContent("AppleSMC Sensors") {
                     StatusBadge(
                         text: monitor.snapshot.smcSensors.available ? "Active" : "Unavailable",
                         color: monitor.snapshot.smcSensors.available ? .green : .secondary
                     )
                 }
-                LabeledContent("Saved Charger Profiles") {
-                    Text("\(monitor.savedProfiles.count)")
-                        .font(.system(.body, design: .monospaced))
+                LabeledContent("Local Storage") {
+                    Text("\(monitor.savedProfiles.count) profiles · \(monitor.batteryHistory.count) history days")
+                        .font(.system(.caption, design: .monospaced))
                         .monospacedDigit()
                 }
                 HStack(spacing: 8) {
-                    Text("Saved profiles, sessions, and battery history are stored locally in Application Support.")
+                    Text("Stored locally in Application Support.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Copy System Info") {
+                    Button("Copy Diagnostics") {
                         let info = """
-                        VoltScope: v\(updateService.currentVersion.description) (build \(buildNumber))
+                        VoltScope: v\(updateService.currentVersion.description) (build \(buildNumber), \(archString))
                         Mac: \(monitor.snapshot.macProfile.displayName) (\(monitor.snapshot.macModel))
                         macOS: \(ProcessInfo.processInfo.operatingSystemVersionString)
                         AppleSMC: \(monitor.snapshot.smcSensors.available ? "Active" : "Unavailable")
+                        Saved Profiles: \(monitor.savedProfiles.count)
                         """
                         AlertAndLaunchManager.shared.copyToClipboard(info)
-                        monitor.showToast("Copied system info to clipboard")
+                        monitor.showToast("Copied diagnostics to clipboard")
                     }
                     .controlSize(.small)
                     Button("Reveal Data Folder") {
@@ -793,7 +835,46 @@ struct SettingsView: View {
                     .controlSize(.small)
                 }
             }
+
+            Section("Privacy") {
+                Text("All hardware telemetry runs locally via read-only macOS IOKit APIs with zero sudo and zero analytics. Update checks only contact api.github.com when triggered or enabled in Settings → General, and hardware charge limiting stays off until opted in under Settings → Charge Limiter.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .formStyle(.grouped)
+    }
+
+    private func aboutLinkTile(title: String, subtitle: String, systemImage: String, url: URL) -> some View {
+        Link(destination: url) {
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title)
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "arrow.up.right")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(Color(nsColor: .controlBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .stroke(Color(nsColor: .separatorColor).opacity(0.6), lineWidth: 0.75)
+            )
+        }
+        .buttonStyle(.plain)
     }
 }
