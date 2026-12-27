@@ -44,6 +44,54 @@ jobs:
             --build "${{ github.run_number }}" \
             --package
 
+      - name: Sign update ZIP and generate Sparkle appcast.xml
+        env:
+          SPARKLE_PRIVATE_KEY: ${{ secrets.SPARKLE_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          CLEAN="${{ steps.version.outputs.clean }}"
+          RAW="${{ steps.version.outputs.raw }}"
+          BUILD="${{ github.run_number }}"
+          ZIP_NAME="VoltScope-${CLEAN}-universal.zip"
+          ZIP_PATH="dist/${ZIP_NAME}"
+          SIGN_UPDATE=".build/artifacts/sparkle/Sparkle/bin/sign_update"
+          if [[ ! -x "$SIGN_UPDATE" ]]; then
+            SIGN_UPDATE="$(find .build -name sign_update -type f -perm +111 | head -n 1)"
+          fi
+          if [[ -z "${SPARKLE_PRIVATE_KEY:-}" ]]; then
+            echo "Error: SPARKLE_PRIVATE_KEY secret is not configured." >&2
+            exit 1
+          fi
+          ED_SIG="$(printf '%s' "$SPARKLE_PRIVATE_KEY" | "$SIGN_UPDATE" --ed-key-file - -p "$ZIP_PATH")"
+          ZIP_LEN="$(stat -f%z "$ZIP_PATH")"
+          PUB_DATE="$(LC_ALL=C date -u '+%a, %d %b %Y %H:%M:%S +0000')"
+          DOWNLOAD_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RAW}/${ZIP_NAME}"
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RAW}"
+
+          cat > dist/appcast.xml << EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" xmlns:dc="http://purl.org/dc/elements/1.1/">
+            <channel>
+              <title>VoltScope Updates</title>
+              <link>https://voltscope.angusay.org</link>
+              <description>Signed in-app updates for VoltScope</description>
+              <language>en</language>
+              <item>
+                <title>VoltScope ${RAW}</title>
+                <pubDate>${PUB_DATE}</pubDate>
+                <sparkle:version>${BUILD}</sparkle:version>
+                <sparkle:shortVersionString>${CLEAN}</sparkle:shortVersionString>
+                <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+                <sparkle:releaseNotesLink>${RELEASE_URL}</sparkle:releaseNotesLink>
+                <enclosure url="${DOWNLOAD_URL}"
+                           sparkle:edSignature="${ED_SIG}"
+                           length="${ZIP_LEN}"
+                           type="application/octet-stream" />
+              </item>
+            </channel>
+          </rss>
+          EOF
+
       - name: List release artifacts
         run: ls -lh dist/
 
@@ -57,3 +105,4 @@ jobs:
             dist/VoltScope-${{ steps.version.outputs.clean }}-universal.dmg
             dist/VoltScope-${{ steps.version.outputs.clean }}-universal.zip
             dist/SHA256SUMS.txt
+            dist/appcast.xml

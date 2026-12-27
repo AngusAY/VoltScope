@@ -442,29 +442,18 @@ struct SettingsView: View {
                 }
 
                 Toggle("Automatically Check for Updates Daily", isOn: $updateService.autoCheckEnabled)
+                    .disabled(!updateService.isSparkleAvailable)
 
                 HStack(spacing: 10) {
-                    Button(updateService.isChecking ? "Checking…" : "Check for Updates") {
-                        updateService.checkForUpdates(userInitiated: true)
+                    Button("Check for Updates…") {
+                        updateService.checkForUpdates()
                     }
-                    .disabled(updateService.isChecking)
+                    .disabled(!updateService.canCheckForUpdates)
 
-                    if updateService.isChecking {
-                        ProgressView().controlSize(.small)
-                    } else if case let .updateAvailable(release) = updateService.state {
-                        Button("Download v\(release.version.description)") {
-                            updateService.openDownload(release)
-                        }
-                        .buttonStyle(.borderedProminent)
-                    } else if case .upToDate = updateService.state {
-                        Text("Up to date")
+                    if !updateService.isSparkleAvailable {
+                        Text("Sparkle active in packaged .app builds")
                             .font(.caption)
-                            .foregroundStyle(.green)
-                    } else if case let .error(msg) = updateService.state {
-                        Text(msg)
-                            .font(.caption)
-                            .foregroundStyle(.orange)
-                            .lineLimit(1)
+                            .foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
@@ -475,7 +464,7 @@ struct SettingsView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Text("Update checks are opt-in and only query GitHub Releases (api.github.com) when triggered or enabled.")
+                Text("Signed in-app updates via Sparkle (EdDSA-verified). Checks only contact GitHub Releases when triggered or enabled.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -718,29 +707,16 @@ struct SettingsView: View {
                     Divider()
 
                     HStack(spacing: 10) {
-                        Button(updateService.isChecking ? "Checking…" : "Check for Updates") {
-                            updateService.checkForUpdates(userInitiated: true)
+                        Button("Check for Updates…") {
+                            updateService.checkForUpdates()
                         }
                         .controlSize(.small)
-                        .disabled(updateService.isChecking)
+                        .disabled(!updateService.canCheckForUpdates)
 
-                        if updateService.isChecking {
-                            ProgressView().controlSize(.small)
-                        } else if case let .updateAvailable(release) = updateService.state {
-                            Button("Download v\(release.version.description)") {
-                                updateService.openDownload(release)
-                            }
-                            .controlSize(.small)
-                            .buttonStyle(.borderedProminent)
-                        } else if case .upToDate = updateService.state {
-                            Label("Up to date", systemImage: "checkmark.circle.fill")
+                        if updateService.isSparkleAvailable {
+                            Text("In-app updates via Sparkle")
                                 .font(.caption)
-                                .foregroundStyle(.green)
-                        } else if case let .error(msg) = updateService.state {
-                            Label(msg, systemImage: "exclamationmark.triangle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.orange)
-                                .lineLimit(1)
+                                .foregroundStyle(.secondary)
                         }
 
                         Spacer()

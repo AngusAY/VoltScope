@@ -54,17 +54,31 @@ fi
 APP_DIR="$ROOT_DIR/dist/VoltScope.app"
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
+FRAMEWORKS_DIR="$CONTENTS_DIR/Frameworks"
 HELPERS_DIR="$CONTENTS_DIR/Helpers"
 DAEMONS_DIR="$CONTENTS_DIR/Library/LaunchDaemons"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
 rm -rf "$APP_DIR"
-mkdir -p "$MACOS_DIR" "$HELPERS_DIR" "$DAEMONS_DIR" "$RESOURCES_DIR"
+mkdir -p "$MACOS_DIR" "$FRAMEWORKS_DIR" "$HELPERS_DIR" "$DAEMONS_DIR" "$RESOURCES_DIR"
 
 cp "$BIN_DIR/VoltScope" "$MACOS_DIR/VoltScope"
 cp "$BIN_DIR/voltscope-smc" "$HELPERS_DIR/voltscope-smc"
 cp "$BIN_DIR/voltscope-cli" "$HELPERS_DIR/voltscope-cli"
 chmod +x "$MACOS_DIR/VoltScope" "$HELPERS_DIR/voltscope-smc" "$HELPERS_DIR/voltscope-cli"
+
+# Embed Sparkle.framework for in-app updates
+SPARKLE_SRC="$ROOT_DIR/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
+if [[ ! -d "$SPARKLE_SRC" ]]; then
+    SPARKLE_SRC="$(find "$ROOT_DIR/.build" -path "*Sparkle.xcframework/*/Sparkle.framework" -type d | head -n 1 || true)"
+fi
+if [[ -z "$SPARKLE_SRC" || ! -d "$SPARKLE_SRC" ]]; then
+    echo "Error: Sparkle.framework not found in .build artifacts." >&2
+    exit 1
+fi
+echo "==> Embedding Sparkle.framework..."
+ditto "$SPARKLE_SRC" "$FRAMEWORKS_DIR/Sparkle.framework"
+install_name_tool -add_rpath "@executable_path/../Frameworks" "$MACOS_DIR/VoltScope" 2>/dev/null || true
 
 cat > "$DAEMONS_DIR/com.voltscope.smc-helper.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -121,6 +135,12 @@ cat > "$CONTENTS_DIR/Info.plist" << EOF
     <key>NSSupportsAutomaticTermination</key>
     <true/>
     <key>NSSupportsSuddenTermination</key>
+    <false/>
+    <key>SUFeedURL</key>
+    <string>https://github.com/AngusAY/VoltScope/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key>
+    <string>LUS7qF+rtBXT4qSHrvpoqxFe4Li1Kl5Pa7ziY8rBkm4=</string>
+    <key>SUEnableAutomaticChecks</key>
     <false/>
 </dict>
 </plist>
@@ -224,6 +244,14 @@ fi
 
 codesign "${SIGN_FLAGS[@]}" "$HELPERS_DIR/voltscope-smc"
 codesign "${SIGN_FLAGS[@]}" "$HELPERS_DIR/voltscope-cli"
+if [[ -d "$FRAMEWORKS_DIR/Sparkle.framework" ]]; then
+    SPARKLE_VER="$FRAMEWORKS_DIR/Sparkle.framework/Versions/B"
+    codesign "${SIGN_FLAGS[@]}" "$SPARKLE_VER/XPCServices/Downloader.xpc"
+    codesign "${SIGN_FLAGS[@]}" "$SPARKLE_VER/XPCServices/Installer.xpc"
+    codesign "${SIGN_FLAGS[@]}" "$SPARKLE_VER/Autoupdate"
+    codesign "${SIGN_FLAGS[@]}" "$SPARKLE_VER/Updater.app"
+    codesign "${SIGN_FLAGS[@]}" "$FRAMEWORKS_DIR/Sparkle.framework"
+fi
 codesign "${SIGN_FLAGS[@]}" "$APP_DIR"
 codesign --verify --deep --strict "$APP_DIR"
 

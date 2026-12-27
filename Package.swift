@@ -12,6 +12,9 @@ let package = Package(
         .executable(name: "voltscope-smc", targets: ["voltscope-smc"]),
         .executable(name: "voltscope-cli", targets: ["voltscope-cli"])
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.6.0")
+    ],
     targets: [
         .target(
             name: "ChargerCore",
@@ -31,7 +34,10 @@ let package = Package(
         ),
         .executableTarget(
             name: "VoltScope",
-            dependencies: ["ChargerCore"],
+            dependencies: [
+                "ChargerCore",
+                .product(name: "Sparkle", package: "Sparkle")
+            ],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("ServiceManagement"),

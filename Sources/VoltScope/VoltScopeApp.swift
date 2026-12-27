@@ -164,8 +164,9 @@ struct VoltScopeApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") {
-                    updateService.checkForUpdates(userInitiated: true)
+                    updateService.checkForUpdates()
                 }
+                .disabled(!updateService.canCheckForUpdates)
             }
 
             CommandMenu("Navigate") {
@@ -388,9 +389,6 @@ struct MainInspectorView: View {
             }
         }
         .navigationSplitViewStyle(.balanced)
-        .sheet(isPresented: $updateService.isPresentingUpdateSheet) {
-            UpdateSheetView(updateService: updateService)
-        }
     }
 
     @ViewBuilder
