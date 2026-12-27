@@ -33,7 +33,6 @@ import ImageIO
 import UniformTypeIdentifiers
 
 let outPath = CommandLine.arguments[1]
-let version = CommandLine.arguments[2]
 
 let w: CGFloat = 660
 let h: CGFloat = 400
@@ -61,13 +60,13 @@ ctx.imageInterpolation = .high
 NSGraphicsContext.current = ctx
 
 // AppKit origin is bottom-left; Finder icon coords have y=0 at top of the 400pt content area.
-// Finder places icons at (175, 205) and (485, 205) -> AppKit y = 400 - 205 = 195.
-// Shift the well center slightly lower (y = 186) so both the 104pt icon and its label sit inside the well.
+// Finder places icons at (175, 195) and (485, 195) -> AppKit y = 400 - 195 = 205.
+// Center the wells slightly lower (y = 196) so both the 104pt icon and its label sit inside the well.
 
 // 1. Clean light anodized-silver vertical gradient
 let bgGrad = NSGradient(
-    starting: NSColor(calibratedRed: 0.965, green: 0.970, blue: 0.978, alpha: 1.0),
-    ending: NSColor(calibratedRed: 0.918, green: 0.928, blue: 0.942, alpha: 1.0)
+    starting: NSColor(calibratedRed: 0.968, green: 0.972, blue: 0.980, alpha: 1.0),
+    ending: NSColor(calibratedRed: 0.922, green: 0.931, blue: 0.945, alpha: 1.0)
 )!
 bgGrad.draw(in: NSRect(x: 0, y: 0, width: w, height: h), angle: -90)
 
@@ -75,43 +74,22 @@ bgGrad.draw(in: NSRect(x: 0, y: 0, width: w, height: h), angle: -90)
 NSColor(calibratedRed: 0.20, green: 0.72, blue: 0.34, alpha: 0.85).setFill()
 NSRect(x: 0, y: h - 3, width: w, height: 3).fill()
 
-// 2. Header title & instruction
-let titlePara = NSMutableParagraphStyle()
-titlePara.alignment = .center
-
-let titleAttrs: [NSAttributedString.Key: Any] = [
-    .font: NSFont.systemFont(ofSize: 21, weight: .semibold),
-    .foregroundColor: NSColor(calibratedRed: 0.11, green: 0.13, blue: 0.17, alpha: 1.0),
-    .paragraphStyle: titlePara,
-    .kern: -0.35
-]
-NSAttributedString(string: "Install VoltScope", attributes: titleAttrs)
-    .draw(in: NSRect(x: 0, y: h - 58, width: w, height: 28))
-
-let subAttrs: [NSAttributedString.Key: Any] = [
-    .font: NSFont.systemFont(ofSize: 13, weight: .regular),
-    .foregroundColor: NSColor(calibratedRed: 0.38, green: 0.42, blue: 0.48, alpha: 1.0),
-    .paragraphStyle: titlePara
-]
-NSAttributedString(string: "Drag VoltScope into the Applications folder", attributes: subAttrs)
-    .draw(in: NSRect(x: 0, y: h - 82, width: w, height: 20))
-
-// 3. Soft icon wells around left (175, 186) and right (485, 186)
-let wellW: CGFloat = 164
-let wellH: CGFloat = 168
-let wellCenterY: CGFloat = 186
+// 2. Soft icon wells around left (175, 196) and right (485, 196) — zero raster text so 1x stays razor-sharp
+let wellW: CGFloat = 172
+let wellH: CGFloat = 176
+let wellCenterY: CGFloat = 196
 
 let leftWell = NSRect(x: 175 - wellW / 2, y: wellCenterY - wellH / 2, width: wellW, height: wellH)
-let leftPath = NSBezierPath(roundedRect: leftWell, xRadius: 20, yRadius: 20)
-NSColor(calibratedWhite: 1.0, alpha: 0.74).setFill()
+let leftPath = NSBezierPath(roundedRect: leftWell, xRadius: 22, yRadius: 22)
+NSColor(calibratedWhite: 1.0, alpha: 0.78).setFill()
 leftPath.fill()
-NSColor(calibratedRed: 0.80, green: 0.83, blue: 0.87, alpha: 0.9).setStroke()
+NSColor(calibratedRed: 0.80, green: 0.83, blue: 0.87, alpha: 0.95).setStroke()
 leftPath.lineWidth = 1.0
 leftPath.stroke()
 
 let rightWell = NSRect(x: 485 - wellW / 2, y: wellCenterY - wellH / 2, width: wellW, height: wellH)
-let rightPath = NSBezierPath(roundedRect: rightWell, xRadius: 20, yRadius: 20)
-NSColor(calibratedWhite: 1.0, alpha: 0.50).setFill()
+let rightPath = NSBezierPath(roundedRect: rightWell, xRadius: 22, yRadius: 22)
+NSColor(calibratedWhite: 1.0, alpha: 0.52).setFill()
 rightPath.fill()
 NSColor(calibratedRed: 0.65, green: 0.70, blue: 0.77, alpha: 0.95).setStroke()
 rightPath.lineWidth = 1.5
@@ -119,46 +97,28 @@ let dash: [CGFloat] = [6, 5]
 rightPath.setLineDash(dash, count: 2, phase: 0)
 rightPath.stroke()
 
-// 4. Clean centered drag arrow between wells
-let arrowY: CGFloat = 196
+// 3. Clean centered drag arrow between wells
+let arrowY: CGFloat = 204
 let arrowStartX: CGFloat = 296
 let arrowEndX: CGFloat = 364
 
 let arrowShaft = NSBezierPath()
 arrowShaft.move(to: NSPoint(x: arrowStartX, y: arrowY))
 arrowShaft.line(to: NSPoint(x: arrowEndX - 2, y: arrowY))
-arrowShaft.lineWidth = 2.5
+arrowShaft.lineWidth = 3.0
 arrowShaft.lineCapStyle = .round
-NSColor(calibratedRed: 0.20, green: 0.68, blue: 0.34, alpha: 0.92).setStroke()
+NSColor(calibratedRed: 0.20, green: 0.68, blue: 0.34, alpha: 0.95).setStroke()
 arrowShaft.stroke()
 
 let arrowHead = NSBezierPath()
 arrowHead.move(to: NSPoint(x: arrowEndX - 10, y: arrowY + 8))
 arrowHead.line(to: NSPoint(x: arrowEndX, y: arrowY))
 arrowHead.line(to: NSPoint(x: arrowEndX - 10, y: arrowY - 8))
-arrowHead.lineWidth = 2.5
+arrowHead.lineWidth = 3.0
 arrowHead.lineCapStyle = .round
 arrowHead.lineJoinStyle = .round
-NSColor(calibratedRed: 0.20, green: 0.68, blue: 0.34, alpha: 0.92).setStroke()
+NSColor(calibratedRed: 0.20, green: 0.68, blue: 0.34, alpha: 0.95).setStroke()
 arrowHead.stroke()
-
-// 5. Subtle footer metadata line (leaving room for Finder's optional bottom path bar)
-let footLine = NSBezierPath()
-footLine.move(to: NSPoint(x: 44, y: 66))
-footLine.line(to: NSPoint(x: w - 44, y: 66))
-NSColor(calibratedRed: 0.80, green: 0.83, blue: 0.87, alpha: 0.75).setStroke()
-footLine.lineWidth = 0.75
-footLine.stroke()
-
-let footAttrs: [NSAttributedString.Key: Any] = [
-    .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular),
-    .foregroundColor: NSColor(calibratedRed: 0.45, green: 0.49, blue: 0.56, alpha: 1.0),
-    .paragraphStyle: titlePara
-]
-NSAttributedString(
-    string: "VoltScope v\(version) · macOS 14+ · voltscope.angusay.org",
-    attributes: footAttrs
-).draw(in: NSRect(x: 0, y: 38, width: w, height: 18))
 
 NSGraphicsContext.restoreGraphicsState()
 
@@ -212,30 +172,30 @@ if command -v SetFile >/dev/null 2>&1; then
     SetFile -a V "$MOUNT_DIR/.VolumeIcon.icns" 2>/dev/null || true
 fi
 
-# Apply Finder window layout (icon view, 660x400, Retina background, centered drag-and-drop positions)
+# Apply Finder window layout (icon view, 660x400, centered drag-and-drop positions)
 echo "==> Applying Finder DMG layout..."
 if ! osascript << APPLESCRIPT
 tell application "Finder"
-    tell disk "$VOLUME_NAME"
-        open
-        delay 1
-        set current view of container window to icon view
-        set toolbar visible of container window to false
-        set statusbar visible of container window to false
-        set the bounds of container window to {200, 140, 860, 568}
-        set viewOptions to the icon view options of container window
-        set arrangement of viewOptions to not arranged
-        set icon size of viewOptions to 104
-        set text size of viewOptions to 13
-        set background picture of viewOptions to (POSIX file "$MOUNT_DIR/.background/background.png" as alias)
-        set position of item "VoltScope.app" of container window to {175, 205}
-        set position of item "Applications" of container window to {485, 205}
-        close
-        open
-        update without registering applications
-        delay 2
-        close
-    end tell
+    set mountAlias to (POSIX file "$MOUNT_DIR" as alias)
+    open mountAlias
+    delay 1
+    set win to container window of mountAlias
+    set current view of win to icon view
+    set toolbar visible of win to false
+    set statusbar visible of win to false
+    set the bounds of win to {200, 140, 860, 568}
+    set viewOptions to the icon view options of win
+    set arrangement of viewOptions to not arranged
+    set icon size of viewOptions to 104
+    set text size of viewOptions to 13
+    set background picture of viewOptions to (POSIX file "$MOUNT_DIR/.background/background.png" as alias)
+    set position of item "VoltScope.app" of win to {175, 195}
+    set position of item "Applications" of win to {485, 195}
+    close win
+    open mountAlias
+    update mountAlias without registering applications
+    delay 2
+    close container window of mountAlias
 end tell
 APPLESCRIPT
 then
