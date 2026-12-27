@@ -24,152 +24,163 @@ trap cleanup EXIT
 
 mkdir -p "$STAGE_DIR/.background"
 
-echo "==> Rendering Retina DMG installer background (660x400 @1x/@2x)..."
-swift - "$WORK_DIR/bg_1x.png" "$WORK_DIR/bg_2x.png" "$APP_VERSION" << 'SWIFT_BG'
+echo "==> Rendering 144-DPI Retina DMG installer background (660x400 pt / 1320x800 px)..."
+BG_PNG="$STAGE_DIR/.background/background.png"
+swift - "$BG_PNG" "$APP_VERSION" << 'SWIFT_BG'
 import AppKit
 import Foundation
+import ImageIO
+import UniformTypeIdentifiers
 
-let out1x = CommandLine.arguments[1]
-let out2x = CommandLine.arguments[2]
-let version = CommandLine.arguments[3]
+let outPath = CommandLine.arguments[1]
+let version = CommandLine.arguments[2]
 
-func renderBackground(scale: CGFloat, to path: String) throws {
-    let w: CGFloat = 660
-    let h: CGFloat = 400
-    let pxW = Int(w * scale)
-    let pxH = Int(h * scale)
+let w: CGFloat = 660
+let h: CGFloat = 400
+let scale: CGFloat = 2.0
+let pxW = Int(w * scale)
+let pxH = Int(h * scale)
 
-    let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil,
-        pixelsWide: pxW,
-        pixelsHigh: pxH,
-        bitsPerSample: 8,
-        samplesPerPixel: 4,
-        hasAlpha: true,
-        isPlanar: false,
-        colorSpaceName: .deviceRGB,
-        bytesPerRow: 0,
-        bitsPerPixel: 0
-    )!
-    rep.size = NSSize(width: w, height: h)
+let rep = NSBitmapImageRep(
+    bitmapDataPlanes: nil,
+    pixelsWide: pxW,
+    pixelsHigh: pxH,
+    bitsPerSample: 8,
+    samplesPerPixel: 4,
+    hasAlpha: true,
+    isPlanar: false,
+    colorSpaceName: .deviceRGB,
+    bytesPerRow: 0,
+    bitsPerPixel: 0
+)!
+rep.size = NSSize(width: w, height: h)
 
-    NSGraphicsContext.saveGraphicsState()
-    let ctx = NSGraphicsContext(bitmapImageRep: rep)!
-    ctx.shouldAntialias = true
-    ctx.imageInterpolation = .high
-    NSGraphicsContext.current = ctx
+NSGraphicsContext.saveGraphicsState()
+let ctx = NSGraphicsContext(bitmapImageRep: rep)!
+ctx.shouldAntialias = true
+ctx.imageInterpolation = .high
+NSGraphicsContext.current = ctx
 
-    let cg = ctx.cgContext
-    cg.scaleBy(x: scale, y: scale)
+let cg = ctx.cgContext
+cg.scaleBy(x: scale, y: scale)
 
-    // Note: AppKit coordinate system has origin (0,0) at bottom-left, while Finder icon coords have y=0 at top.
-    // Window size: 660 x 400. Finder icon centers: (175, 210) and (485, 210) -> AppKit y = 400 - 210 = 190.
+// AppKit origin is bottom-left; Finder icon coords have y=0 at top of the 400pt content area.
+// Finder places icons at (175, 205) and (485, 205) -> AppKit y = 400 - 205 = 195.
+// Shift the well center slightly lower (y = 186) so both the 104pt icon and its label sit inside the well.
 
-    // 1. Clean light anodized-silver vertical gradient (crisp contrast for Finder's icon labels)
-    let bgGrad = NSGradient(
-        starting: NSColor(calibratedRed: 0.965, green: 0.970, blue: 0.978, alpha: 1.0),
-        ending: NSColor(calibratedRed: 0.915, green: 0.925, blue: 0.940, alpha: 1.0)
-    )!
-    bgGrad.draw(in: NSRect(x: 0, y: 0, width: w, height: h), angle: -90)
+// 1. Clean light anodized-silver vertical gradient
+let bgGrad = NSGradient(
+    starting: NSColor(calibratedRed: 0.965, green: 0.970, blue: 0.978, alpha: 1.0),
+    ending: NSColor(calibratedRed: 0.918, green: 0.928, blue: 0.942, alpha: 1.0)
+)!
+bgGrad.draw(in: NSRect(x: 0, y: 0, width: w, height: h), angle: -90)
 
-    // Subtle top accent hairline
-    NSColor(calibratedRed: 0.20, green: 0.72, blue: 0.34, alpha: 0.85).setFill()
-    NSRect(x: 0, y: h - 3, width: w, height: 3).fill()
+// Subtle top accent hairline
+NSColor(calibratedRed: 0.20, green: 0.72, blue: 0.34, alpha: 0.85).setFill()
+NSRect(x: 0, y: h - 3, width: w, height: 3).fill()
 
-    // 2. Header title & instruction (top area)
-    let titlePara = NSMutableParagraphStyle()
-    titlePara.alignment = .center
+// 2. Header title & instruction
+let titlePara = NSMutableParagraphStyle()
+titlePara.alignment = .center
 
-    let titleAttrs: [NSAttributedString.Key: Any] = [
-        .font: NSFont.systemFont(ofSize: 22, weight: .semibold),
-        .foregroundColor: NSColor(calibratedRed: 0.11, green: 0.13, blue: 0.17, alpha: 1.0),
-        .paragraphStyle: titlePara,
-        .kern: -0.4
-    ]
-    let titleStr = NSAttributedString(string: "Install VoltScope", attributes: titleAttrs)
-    titleStr.draw(in: NSRect(x: 0, y: h - 66, width: w, height: 30))
+let titleAttrs: [NSAttributedString.Key: Any] = [
+    .font: NSFont.systemFont(ofSize: 21, weight: .semibold),
+    .foregroundColor: NSColor(calibratedRed: 0.11, green: 0.13, blue: 0.17, alpha: 1.0),
+    .paragraphStyle: titlePara,
+    .kern: -0.35
+]
+NSAttributedString(string: "Install VoltScope", attributes: titleAttrs)
+    .draw(in: NSRect(x: 0, y: h - 58, width: w, height: 28))
 
-    let subAttrs: [NSAttributedString.Key: Any] = [
-        .font: NSFont.systemFont(ofSize: 13, weight: .regular),
-        .foregroundColor: NSColor(calibratedRed: 0.38, green: 0.42, blue: 0.48, alpha: 1.0),
-        .paragraphStyle: titlePara
-    ]
-    let subStr = NSAttributedString(string: "Drag VoltScope into the Applications folder", attributes: subAttrs)
-    subStr.draw(in: NSRect(x: 0, y: h - 90, width: w, height: 22))
+let subAttrs: [NSAttributedString.Key: Any] = [
+    .font: NSFont.systemFont(ofSize: 13, weight: .regular),
+    .foregroundColor: NSColor(calibratedRed: 0.38, green: 0.42, blue: 0.48, alpha: 1.0),
+    .paragraphStyle: titlePara
+]
+NSAttributedString(string: "Drag VoltScope into the Applications folder", attributes: subAttrs)
+    .draw(in: NSRect(x: 0, y: h - 82, width: w, height: 20))
 
-    // 3. Soft icon wells around left (175, 190) and right (485, 190)
-    let leftWell = NSRect(x: 175 - 78, y: 190 - 78, width: 156, height: 156)
-    let leftPath = NSBezierPath(roundedRect: leftWell, xRadius: 22, yRadius: 22)
-    NSColor(calibratedWhite: 1.0, alpha: 0.72).setFill()
-    leftPath.fill()
-    NSColor(calibratedRed: 0.80, green: 0.83, blue: 0.87, alpha: 0.9).setStroke()
-    leftPath.lineWidth = 1.0
-    leftPath.stroke()
+// 3. Soft icon wells around left (175, 186) and right (485, 186)
+let wellW: CGFloat = 164
+let wellH: CGFloat = 168
+let wellCenterY: CGFloat = 186
 
-    let rightWell = NSRect(x: 485 - 78, y: 190 - 78, width: 156, height: 156)
-    let rightPath = NSBezierPath(roundedRect: rightWell, xRadius: 22, yRadius: 22)
-    NSColor(calibratedWhite: 1.0, alpha: 0.50).setFill()
-    rightPath.fill()
-    NSColor(calibratedRed: 0.65, green: 0.70, blue: 0.77, alpha: 0.95).setStroke()
-    rightPath.lineWidth = 1.5
-    let dash: [CGFloat] = [6, 5]
-    rightPath.setLineDash(dash, count: 2, phase: 0)
-    rightPath.stroke()
+let leftWell = NSRect(x: 175 - wellW / 2, y: wellCenterY - wellH / 2, width: wellW, height: wellH)
+let leftPath = NSBezierPath(roundedRect: leftWell, xRadius: 20, yRadius: 20)
+NSColor(calibratedWhite: 1.0, alpha: 0.74).setFill()
+leftPath.fill()
+NSColor(calibratedRed: 0.80, green: 0.83, blue: 0.87, alpha: 0.9).setStroke()
+leftPath.lineWidth = 1.0
+leftPath.stroke()
 
-    // 4. Clean centered drag arrow between wells (y = 198, slightly above label area)
-    let arrowY: CGFloat = 198
-    let arrowStartX: CGFloat = 294
-    let arrowEndX: CGFloat = 366
+let rightWell = NSRect(x: 485 - wellW / 2, y: wellCenterY - wellH / 2, width: wellW, height: wellH)
+let rightPath = NSBezierPath(roundedRect: rightWell, xRadius: 20, yRadius: 20)
+NSColor(calibratedWhite: 1.0, alpha: 0.50).setFill()
+rightPath.fill()
+NSColor(calibratedRed: 0.65, green: 0.70, blue: 0.77, alpha: 0.95).setStroke()
+rightPath.lineWidth = 1.5
+let dash: [CGFloat] = [6, 5]
+rightPath.setLineDash(dash, count: 2, phase: 0)
+rightPath.stroke()
 
-    let arrowShaft = NSBezierPath()
-    arrowShaft.move(to: NSPoint(x: arrowStartX, y: arrowY))
-    arrowShaft.line(to: NSPoint(x: arrowEndX - 2, y: arrowY))
-    arrowShaft.lineWidth = 2.6
-    arrowShaft.lineCapStyle = .round
-    NSColor(calibratedRed: 0.20, green: 0.68, blue: 0.34, alpha: 0.92).setStroke()
-    arrowShaft.stroke()
+// 4. Clean centered drag arrow between wells
+let arrowY: CGFloat = 196
+let arrowStartX: CGFloat = 296
+let arrowEndX: CGFloat = 364
 
-    let arrowHead = NSBezierPath()
-    arrowHead.move(to: NSPoint(x: arrowEndX - 11, y: arrowY + 9))
-    arrowHead.line(to: NSPoint(x: arrowEndX, y: arrowY))
-    arrowHead.line(to: NSPoint(x: arrowEndX - 11, y: arrowY - 9))
-    arrowHead.lineWidth = 2.6
-    arrowHead.lineCapStyle = .round
-    arrowHead.lineJoinStyle = .round
-    NSColor(calibratedRed: 0.20, green: 0.68, blue: 0.34, alpha: 0.92).setStroke()
-    arrowHead.stroke()
+let arrowShaft = NSBezierPath()
+arrowShaft.move(to: NSPoint(x: arrowStartX, y: arrowY))
+arrowShaft.line(to: NSPoint(x: arrowEndX - 2, y: arrowY))
+arrowShaft.lineWidth = 2.5
+arrowShaft.lineCapStyle = .round
+NSColor(calibratedRed: 0.20, green: 0.68, blue: 0.34, alpha: 0.92).setStroke()
+arrowShaft.stroke()
 
-    // 5. Subtle footer metadata line
-    let footLine = NSBezierPath()
-    footLine.move(to: NSPoint(x: 44, y: 46))
-    footLine.line(to: NSPoint(x: w - 44, y: 46))
-    NSColor(calibratedRed: 0.80, green: 0.83, blue: 0.87, alpha: 0.75).setStroke()
-    footLine.lineWidth = 0.75
-    footLine.stroke()
+let arrowHead = NSBezierPath()
+arrowHead.move(to: NSPoint(x: arrowEndX - 10, y: arrowY + 8))
+arrowHead.line(to: NSPoint(x: arrowEndX, y: arrowY))
+arrowHead.line(to: NSPoint(x: arrowEndX - 10, y: arrowY - 8))
+arrowHead.lineWidth = 2.5
+arrowHead.lineCapStyle = .round
+arrowHead.lineJoinStyle = .round
+NSColor(calibratedRed: 0.20, green: 0.68, blue: 0.34, alpha: 0.92).setStroke()
+arrowHead.stroke()
 
-    let footAttrs: [NSAttributedString.Key: Any] = [
-        .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular),
-        .foregroundColor: NSColor(calibratedRed: 0.45, green: 0.49, blue: 0.56, alpha: 1.0),
-        .paragraphStyle: titlePara
-    ]
-    let footStr = NSAttributedString(
-        string: "VoltScope v\(version) · macOS 14+ · voltscope.angusay.org",
-        attributes: footAttrs
-    )
-    footStr.draw(in: NSRect(x: 0, y: 18, width: w, height: 18))
+// 5. Subtle footer metadata line (leaving room for Finder's optional bottom path bar)
+let footLine = NSBezierPath()
+footLine.move(to: NSPoint(x: 44, y: 66))
+footLine.line(to: NSPoint(x: w - 44, y: 66))
+NSColor(calibratedRed: 0.80, green: 0.83, blue: 0.87, alpha: 0.75).setStroke()
+footLine.lineWidth = 0.75
+footLine.stroke()
 
-    NSGraphicsContext.restoreGraphicsState()
+let footAttrs: [NSAttributedString.Key: Any] = [
+    .font: NSFont.monospacedSystemFont(ofSize: 11, weight: .regular),
+    .foregroundColor: NSColor(calibratedRed: 0.45, green: 0.49, blue: 0.56, alpha: 1.0),
+    .paragraphStyle: titlePara
+]
+NSAttributedString(
+    string: "VoltScope v\(version) · macOS 14+ · voltscope.angusay.org",
+    attributes: footAttrs
+).draw(in: NSRect(x: 0, y: 38, width: w, height: 18))
 
-    if let png = rep.representation(using: .png, properties: [:]) {
-        try png.write(to: URL(fileURLWithPath: path))
-    }
+NSGraphicsContext.restoreGraphicsState()
+
+guard let cgImage = rep.cgImage,
+      let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: outPath) as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+    fputs("Failed to create PNG destination\n", stderr)
+    exit(1)
 }
-
-try renderBackground(scale: 1.0, to: out1x)
-try renderBackground(scale: 2.0, to: out2x)
+let props: [CFString: Any] = [
+    kCGImagePropertyDPIWidth: 144.0,
+    kCGImagePropertyDPIHeight: 144.0
+]
+CGImageDestinationAddImage(dest, cgImage, props as CFDictionary)
+guard CGImageDestinationFinalize(dest) else {
+    fputs("Failed to write 144-DPI PNG\n", stderr)
+    exit(1)
+}
 SWIFT_BG
-
-tiffutil -cathidpicheck "$WORK_DIR/bg_1x.png" "$WORK_DIR/bg_2x.png" -out "$STAGE_DIR/.background/background.tiff"
 
 cp -R "$APP_PATH" "$STAGE_DIR/VoltScope.app"
 ln -s /Applications "$STAGE_DIR/Applications"
@@ -215,14 +226,14 @@ tell application "Finder"
         set current view of container window to icon view
         set toolbar visible of container window to false
         set statusbar visible of container window to false
-        set the bounds of container window to {200, 140, 860, 540}
+        set the bounds of container window to {200, 140, 860, 568}
         set viewOptions to the icon view options of container window
         set arrangement of viewOptions to not arranged
         set icon size of viewOptions to 104
         set text size of viewOptions to 13
-        set background picture of viewOptions to (POSIX file "$MOUNT_DIR/.background/background.tiff" as alias)
-        set position of item "VoltScope.app" of container window to {175, 200}
-        set position of item "Applications" of container window to {485, 200}
+        set background picture of viewOptions to (POSIX file "$MOUNT_DIR/.background/background.png" as alias)
+        set position of item "VoltScope.app" of container window to {175, 205}
+        set position of item "Applications" of container window to {485, 205}
         close
         open
         update without registering applications
