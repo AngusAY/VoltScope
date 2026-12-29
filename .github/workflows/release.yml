@@ -30,8 +30,11 @@ jobs:
             RAW="${GITHUB_REF_NAME}"
           fi
           CLEAN="${RAW#v}"
+          IFS='.' read -r MAJ MIN PAT <<< "${CLEAN%%-*}"
+          BUILD=$(( 10#${MAJ:-0} * 10000 + 10#${MIN:-0} * 100 + 10#${PAT:-0} ))
           echo "raw=v${CLEAN}" >> "$GITHUB_OUTPUT"
           echo "clean=${CLEAN}" >> "$GITHUB_OUTPUT"
+          echo "build=${BUILD}" >> "$GITHUB_OUTPUT"
 
       - name: Run unit tests
         run: swift test
@@ -41,7 +44,7 @@ jobs:
           ./scripts/build-app.sh \
             --universal \
             --version "${{ steps.version.outputs.clean }}" \
-            --build "${{ github.run_number }}" \
+            --build "${{ steps.version.outputs.build }}" \
             --package
 
       - name: Sign update ZIP and generate Sparkle appcast.xml
@@ -51,7 +54,7 @@ jobs:
           set -euo pipefail
           CLEAN="${{ steps.version.outputs.clean }}"
           RAW="${{ steps.version.outputs.raw }}"
-          BUILD="${{ github.run_number }}"
+          BUILD="${{ steps.version.outputs.build }}"
           ZIP_NAME="VoltScope-${CLEAN}-universal.zip"
           ZIP_PATH="dist/${ZIP_NAME}"
           SIGN_UPDATE=".build/artifacts/sparkle/Sparkle/bin/sign_update"
