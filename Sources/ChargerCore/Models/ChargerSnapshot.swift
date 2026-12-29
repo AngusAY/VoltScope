@@ -230,10 +230,22 @@ public struct ChargerSnapshot: Sendable, Codable {
 
     /// Live battery power in Watts (positive = charging, negative = discharging).
     /// Prioritizes real-time hardware gas gauge (Voltage × InstantAmperage / BatteryData.BatteryPower).
+    /// When unplugged and the gas gauge is still stale (0 or positive) while AppleSMC PSTR reports
+    /// live system load, infers negative battery drain from PSTR until the gas gauge refreshes.
     public var liveBatteryWatts: Double {
         if isPowerTelemetrySettling {
             return liveInputWatts - liveSystemLoadWatts
         }
+        let raw = rawGasGaugeBatteryWatts
+        if !isExternalConnected && raw >= -0.1 {
+            if let pstr = smcSensors.systemTotalWatts, pstr > 0.5 {
+                return -pstr
+            }
+        }
+        return raw
+    }
+
+    private var rawGasGaugeBatteryWatts: Double {
         if let mv = battery.voltageMv, let ma = battery.instantAmperageMa, mv > 0 {
             return (Double(mv) / 1000.0) * (Double(ma) / 1000.0)
         }

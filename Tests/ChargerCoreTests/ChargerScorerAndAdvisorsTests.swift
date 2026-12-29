@@ -117,6 +117,57 @@ struct ChargerScorerAndAdvisorsTests {
         let settlingIntel = ChargingIntelligenceAnalyzer().analyze(snapshot: settling)
         #expect(settlingIntel.bottleneck.limitingFactor == "Settling")
         #expect(settlingIntel.bottleneck.severity == "info")
+
+        // Unplug settling scenario: unplugged, AppleSmartBattery still stale at 0 mA while AppleSMC PSTR is 14.7 W.
+        let unplugSettling = ChargerSnapshot(
+            macModel: "Mac14,9",
+            macProfile: strong.macProfile,
+            isExternalConnected: false,
+            isCharging: false,
+            adapter: nil,
+            telemetry: LivePowerTelemetry(systemPowerInMw: 0, systemLoadMw: 0, batteryPowerMw: 0),
+            smcSensors: SMCSensorSnapshot(available: true, dcInWatts: 0, systemTotalWatts: 14.7),
+            battery: BatteryDeepSnapshot(
+                socMacOS: 100, designCapacityMah: 6000, nominalChargeCapacityMah: 5700,
+                rawMaxCapacityMah: 5700, rawCurrentCapacityMah: 5700,
+                voltageMv: 12600, instantAmperageMa: 0, batteryPowerMw: 0, cycleCount: 120
+            )
+        )
+        #expect(abs(unplugSettling.liveBatteryWatts - (-14.7)) < 0.05)
+
+        // Once the gas gauge reports real discharge (-15.4 W), prefer the gas gauge over PSTR (-14.7 W).
+        let unplugSettled = ChargerSnapshot(
+            macModel: "Mac14,9",
+            macProfile: strong.macProfile,
+            isExternalConnected: false,
+            isCharging: false,
+            adapter: nil,
+            telemetry: LivePowerTelemetry(systemPowerInMw: 0, systemLoadMw: 14700, batteryPowerMw: -15400),
+            smcSensors: SMCSensorSnapshot(available: true, dcInWatts: 0, systemTotalWatts: 14.7),
+            battery: BatteryDeepSnapshot(
+                socMacOS: 99, designCapacityMah: 6000, nominalChargeCapacityMah: 5700,
+                rawMaxCapacityMah: 5700, rawCurrentCapacityMah: 5643,
+                voltageMv: 12000, instantAmperageMa: -1283, batteryPowerMw: -15400, cycleCount: 120
+            )
+        )
+        #expect(abs(unplugSettled.liveBatteryWatts - (-15.396)) < 0.05)
+
+        // While plugged in with an idle full battery (0 mA), keep 0 W even if PSTR briefly exceeds PDTR.
+        let pluggedSpike = ChargerSnapshot(
+            macModel: "Mac14,9",
+            macProfile: strong.macProfile,
+            isExternalConnected: true,
+            isCharging: false,
+            adapter: AdapterSnapshot(watts: 60, currentMa: 3000, voltageMv: 20000, familyCode: 0xE000400A, familyName: "USB-C PD"),
+            telemetry: LivePowerTelemetry(systemPowerInMw: 20000, systemLoadMw: 27000, batteryPowerMw: 0),
+            smcSensors: SMCSensorSnapshot(available: true, dcInWatts: 20.0, systemTotalWatts: 27.0),
+            battery: BatteryDeepSnapshot(
+                socMacOS: 100, designCapacityMah: 6000, nominalChargeCapacityMah: 5700,
+                rawMaxCapacityMah: 5700, rawCurrentCapacityMah: 5700,
+                voltageMv: 12600, instantAmperageMa: 0, batteryPowerMw: 0, cycleCount: 120
+            )
+        )
+        #expect(abs(pluggedSpike.liveBatteryWatts) < 0.01)
     }
 
     @Test("ChargeLimiterController Sailing Mode hysteresis transitions")
