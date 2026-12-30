@@ -340,6 +340,8 @@ struct CablesPortsView: View {
     private func interactivePortTile(_ port: PortHardwareSnapshot) -> some View {
         let isSelected = (selectedPort?.id == port.id)
         let isSupplyingPower = monitor.snapshot.isExternalConnected && monitor.snapshot.activePowerPort?.id == port.id
+        let marker = monitor.extended.cableEMarkers.first { $0.portName == port.name }
+        let isSourcing = port.active && !isSupplyingPower
 
         return Button {
             selectedPortID = port.id
@@ -355,19 +357,32 @@ struct CablesPortsView: View {
                         .lineLimit(1)
                     Spacer(minLength: 2)
                     if isSupplyingPower {
-                        Image(systemName: "bolt.fill")
-                            .font(.caption2)
+                        Text("SINK")
+                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Color.green.opacity(0.18))
                             .foregroundStyle(.green)
+                            .clipShape(RoundedRectangle(cornerRadius: 3))
+                    } else if isSourcing {
+                        Text("SRC")
+                            .font(.system(size: 8, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 4)
+                            .padding(.vertical, 1)
+                            .background(Color.accentColor.opacity(0.16))
+                            .foregroundStyle(Color.accentColor)
+                            .clipShape(RoundedRectangle(cornerRadius: 3))
                     }
                 }
                 if isSupplyingPower {
-                    Text(String(format: "%.1f W · %@", monitor.snapshot.liveInputWatts, port.plugOrientation ?? "Power"))
+                    let vbus = monitor.snapshot.liveVbusVolts.map { String(format: " · %.1fV", $0) } ?? ""
+                    Text(String(format: "%.1f W%@", monitor.snapshot.liveInputWatts, vbus))
                         .font(.system(.caption2, design: .monospaced).weight(.medium))
                         .monospacedDigit()
                         .foregroundStyle(.green)
                         .lineLimit(1)
                 } else {
-                    Text(port.active ? (port.plugOrientation ?? "Connected") : "Empty")
+                    Text(port.active ? (marker?.ratedSpeedLabel ?? port.plugOrientation ?? "Connected") : "Empty")
                         .font(.caption2)
                         .foregroundStyle(port.active ? .primary : .secondary)
                         .lineLimit(1)

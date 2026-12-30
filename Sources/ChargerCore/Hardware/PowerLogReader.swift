@@ -89,6 +89,7 @@ public enum PowerLogReader {
         var pendingSleepDate: Date?
         var pendingSleepSoc: Int?
         var pendingDarkWakes = 0
+        var pendingDarkWakeReasons: [String: Int] = [:]
 
         for item in inWindowLines.reversed() {
             let s = item.line
@@ -105,10 +106,13 @@ public enum PowerLogReader {
                     pendingSleepDate = date
                     pendingSleepSoc = extractCharge(from: s) ?? points.last?.soc
                     pendingDarkWakes = 0
+                    pendingDarkWakeReasons = [:]
                 }
             } else if s.contains("DarkWake") {
                 if pendingSleepDate != nil {
                     pendingDarkWakes += 1
+                    let dwReason = extractWakeReason(from: s)
+                    pendingDarkWakeReasons[dwReason, default: 0] += 1
                 }
             } else if s.contains("Wake from") || s.contains("Wake  ") {
                 if let sDate = pendingSleepDate, let sSoc = pendingSleepSoc {
@@ -122,13 +126,15 @@ public enum PowerLogReader {
                             startSoc: sSoc,
                             endSoc: wSoc,
                             darkWakeCount: pendingDarkWakes,
-                            wakeReason: reason
+                            wakeReason: reason,
+                            darkWakeReasons: pendingDarkWakeReasons
                         ))
                     }
                 }
                 pendingSleepDate = nil
                 pendingSleepSoc = nil
                 pendingDarkWakes = 0
+                pendingDarkWakeReasons = [:]
             }
         }
 

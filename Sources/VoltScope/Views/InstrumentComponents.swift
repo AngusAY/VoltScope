@@ -484,6 +484,94 @@ struct SegmentedPowerBar: View {
     }
 }
 
+/// Proportional Apple Silicon subsystem power bar (CPU / GPU / ANE / DRAM / Display+Rest).
+struct SubsystemPowerStripView: View {
+    let breakdown: SubsystemPowerBreakdown
+    let totalSystemWatts: Double
+
+    private var restWatts: Double {
+        max(0, totalSystemWatts - breakdown.totalSocWatts)
+    }
+
+    private var denom: Double {
+        max(0.5, max(totalSystemWatts, breakdown.totalSocWatts))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Apple Silicon Subsystem Power (IOReport)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text(String(format: "SoC %.1f W / Sys %.1f W", breakdown.totalSocWatts, totalSystemWatts))
+                    .font(.system(.caption2, design: .monospaced))
+                    .foregroundStyle(.tertiary)
+            }
+            GeometryReader { geo in
+                HStack(spacing: 1) {
+                    if breakdown.cpuWatts > 0.05 {
+                        Rectangle()
+                            .fill(Color.blue)
+                            .frame(width: geo.size.width * CGFloat(breakdown.cpuWatts / denom))
+                    }
+                    if breakdown.gpuWatts > 0.05 {
+                        Rectangle()
+                            .fill(Color.purple)
+                            .frame(width: geo.size.width * CGFloat(breakdown.gpuWatts / denom))
+                    }
+                    if breakdown.aneWatts > 0.05 {
+                        Rectangle()
+                            .fill(Color.pink)
+                            .frame(width: geo.size.width * CGFloat(breakdown.aneWatts / denom))
+                    }
+                    if breakdown.dramWatts > 0.05 {
+                        Rectangle()
+                            .fill(Color.teal)
+                            .frame(width: geo.size.width * CGFloat(breakdown.dramWatts / denom))
+                    }
+                    if breakdown.otherSocWatts > 0.05 {
+                        Rectangle()
+                            .fill(Color.orange.opacity(0.8))
+                            .frame(width: geo.size.width * CGFloat(breakdown.otherSocWatts / denom))
+                    }
+                    if restWatts > 0.05 {
+                        Rectangle()
+                            .fill(Color(nsColor: .separatorColor).opacity(0.65))
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+            }
+            .frame(height: 7)
+
+            HStack(spacing: 12) {
+                chip(color: .blue, label: String(format: "CPU %.1f W", breakdown.cpuWatts))
+                chip(color: .purple, label: String(format: "GPU %.1f W", breakdown.gpuWatts))
+                if breakdown.aneWatts >= 0.05 {
+                    chip(color: .pink, label: String(format: "ANE %.1f W", breakdown.aneWatts))
+                }
+                chip(color: .teal, label: String(format: "DRAM %.1f W", breakdown.dramWatts))
+                if restWatts >= 0.2 {
+                    chip(color: Color(nsColor: .tertiaryLabelColor), label: String(format: "Display/Rest %.1f W", restWatts))
+                }
+                Spacer()
+            }
+            .font(.system(.caption2, design: .monospaced))
+            .monospacedDigit()
+        }
+    }
+
+    private func chip(color: Color, label: String) -> some View {
+        HStack(spacing: 4) {
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(color)
+                .frame(width: 7, height: 7)
+            Text(label)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
 /// Compact key-value row with monospaced value and optional `?` plain-language popover.
 struct KeyValueRow: View {
     let key: String

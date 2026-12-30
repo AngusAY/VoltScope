@@ -54,6 +54,8 @@ public final class ChargeLimiterController: @unchecked Sendable {
     public var mode: ChargeLimiterMode {
         didSet { persistMode() }
     }
+    /// Remembered limit/paused mode to automatically restore after a 1-click Top-Up to 100% completes or unplugs.
+    public private(set) var preTopUpMode: ChargeLimiterMode?
     public var configuredTargetPct: Int = 80 {
         didSet {
             let clamped = min(95, max(50, configuredTargetPct))
@@ -335,6 +337,28 @@ public final class ChargeLimiterController: @unchecked Sendable {
                 reason: currentlyForceDischarging ? "Force discharging (\(currentSoc)% → \(clampedTarget)%)." : "At or below discharge target."
             )
         }
+    }
+
+    public func startTopUpTo100() {
+        switch mode {
+        case .limit, .paused:
+            preTopUpMode = mode
+        case .off, .topUpTo100, .forceDischarge:
+            break
+        }
+        mode = .topUpTo100
+    }
+
+    /// Automatically restores the prior charge limit once a 1-click Top-Up reaches 100% or the charger unplugs.
+    @discardableResult
+    public func checkTopUpAutoRestore(snapshot: ChargerSnapshot) -> ChargeLimiterMode? {
+        guard mode == .topUpTo100, let saved = preTopUpMode else { return nil }
+        if snapshot.battery.socMacOS >= 100 || !snapshot.isExternalConnected {
+            preTopUpMode = nil
+            mode = saved
+            return saved
+        }
+        return nil
     }
 
     public func evaluate(snapshot: ChargerSnapshot) -> ChargeLimiterEvaluation {

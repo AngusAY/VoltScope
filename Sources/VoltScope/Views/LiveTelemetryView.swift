@@ -6,6 +6,7 @@ struct LiveTelemetryView: View {
     let monitor: PowerTelemetryMonitor
     @State private var windowSeconds: Double = 180 // 60, 180, 0 (All)
     @State private var selectedTimestamp: Date?
+    @State private var showThermalFanStrip: Bool = false
 
     private var visibleHistory: [TelemetryPoint] {
         guard windowSeconds > 0, let latest = monitor.history.last?.timestamp else {
@@ -64,15 +65,40 @@ struct LiveTelemetryView: View {
                     }
 
                     Button {
+                        if monitor.isRecordingSession {
+                            monitor.stopRecordingSession()
+                        } else {
+                            monitor.startRecordingSession()
+                        }
+                    } label: {
+                        Label(
+                            monitor.isRecordingSession ? "Stop (\(monitor.recordedPoints.count))" : "Record",
+                            systemImage: monitor.isRecordingSession ? "stop.circle.fill" : "record.circle"
+                        )
+                        .foregroundStyle(monitor.isRecordingSession ? .red : .primary)
+                    }
+
+                    Button {
                         AlertAndLaunchManager.shared.saveTextFile(
                             defaultFilename: "voltscope-telemetry.csv",
-                            content: monitor.exportHistoryCSV()
+                            content: monitor.recordedPoints.isEmpty ? monitor.exportHistoryCSV() : monitor.exportRecordedSessionCSV()
                         )
                         monitor.showToast("Exported telemetry CSV")
                     } label: {
                         Label("Export CSV", systemImage: "square.and.arrow.up")
                     }
-                    .disabled(monitor.history.isEmpty)
+                    .disabled(monitor.history.isEmpty && monitor.recordedPoints.isEmpty)
+
+                    Button {
+                        AlertAndLaunchManager.shared.saveTextFile(
+                            defaultFilename: "voltscope-bench-report.md",
+                            content: monitor.exportRecordedBenchReportMarkdown()
+                        )
+                        monitor.showToast("Exported bench report")
+                    } label: {
+                        Label("Bench Report", systemImage: "doc.text")
+                    }
+                    .disabled(monitor.history.isEmpty && monitor.recordedPoints.isEmpty)
 
                     Button {
                         monitor.clearHistory()
@@ -306,6 +332,10 @@ struct LiveTelemetryView: View {
                             chartLegend(color: .orange, label: "System Load (W)")
                             chartLegend(color: .green, label: "Battery Flow (W)")
                             Spacer()
+                            Toggle("Thermal & Fan", isOn: $showThermalFanStrip)
+                                .toggleStyle(.switch)
+                                .controlSize(.mini)
+                                .font(.caption2)
                             Text("Hover to inspect")
                                 .font(.caption2)
                                 .foregroundStyle(.tertiary)
@@ -370,6 +400,64 @@ struct LiveTelemetryView: View {
                             }
                         }
                         .frame(height: 195)
+
+                        if showThermalFanStrip {
+                            Divider()
+                            HStack(spacing: 14) {
+                                chartLegend(color: .red, label: "Battery Temp (°C)")
+                                chartLegend(color: .teal, label: "Max Fan (kRPM ×10)")
+                                Spacer()
+                                if let hp = hoveredPoint {
+                                    Text(String(format: "%.1f °C · %.0f RPM", hp.batteryTempC, hp.maxFanRPM))
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Text(String(format: "%.1f °C · %.0f RPM",
+                                                monitor.batteryHealth.peakBatteryTempC ?? monitor.snapshot.battery.temperatureC ?? 0,
+                                                monitor.extended.fans.map(\.currentRPM).max() ?? 0))
+                                        .font(.system(.caption2, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                            Chart(visibleHistory) { pt in
+                                LineMark(
+                                    x: .value("Time", pt.timestamp),
+                                    y: .value("Value", pt.batteryTempC),
+                                    series: .value("Thermal", "Temp °C")
+                                )
+                                .foregroundStyle(Color.red)
+                                .lineStyle(StrokeStyle(lineWidth: 1.4))
+
+                                LineMark(
+                                    x: .value("Time", pt.timestamp),
+                                    y: .value("Value", pt.maxFanRPM / 100.0),
+                                    series: .value("Thermal", "Fan")
+                                )
+                                .foregroundStyle(Color.teal)
+                                .lineStyle(StrokeStyle(lineWidth: 1.4, dash: [4, 2]))
+
+                                if let hp = hoveredPoint {
+                                    RuleMark(x: .value("Selected", hp.timestamp))
+                                        .foregroundStyle(Color.secondary.opacity(0.4))
+                                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                                }
+                            }
+                            .chartXSelection(value: $selectedTimestamp)
+                            .chartYAxis {
+                                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { val in
+                                    AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                                        .foregroundStyle(Color(nsColor: .separatorColor))
+                                    AxisValueLabel {
+                                        if let d = val.as(Double.self) {
+                                            Text(String(format: "%.0f°", d))
+                                                .font(.system(.caption2, design: .monospaced))
+                                        }
+                                    }
+                                }
+                            }
+                            .chartXAxis(.hidden)
+                            .frame(height: 82)
+                        }
                     }
                 }
 

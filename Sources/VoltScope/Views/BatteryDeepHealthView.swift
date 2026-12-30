@@ -225,25 +225,54 @@ struct BatteryDeepHealthView: View {
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
-                            Table(monitor.extended.sleepDrainEvents) {
-                                TableColumn("Sleep → Wake") { ev in
-                                    Text("\(ev.sleepStart.formatted(date: .omitted, time: .shortened))–\(ev.wakeEnd.formatted(date: .omitted, time: .shortened))")
+                            let audit = SleepDrainAuditSummary.summarize(
+                                monitor.extended.sleepDrainEvents,
+                                fullPackWh: b.fullPackWh
+                            )
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack(spacing: 12) {
+                                    Text(String(format: "Total: -%d%% (%.1f Wh)", audit.totalDrainPercent, audit.totalDrainWh))
+                                        .font(.system(.caption, design: .monospaced).weight(.semibold))
+                                        .foregroundStyle(audit.averageDrainPerHour > 1.5 ? .orange : .green)
+                                    Text(String(format: "Avg %.2f%%/h", audit.averageDrainPerHour))
                                         .font(.system(.caption, design: .monospaced))
-                                }
-                                TableColumn("Drop") { ev in
-                                    Text("-\(ev.drainPercent)% (\(String(format: "%.1f%%/h", ev.drainPerHour)))")
+                                        .foregroundStyle(.secondary)
+                                    Text("\(audit.totalDarkWakes) DarkWakes")
                                         .font(.system(.caption, design: .monospaced))
-                                        .foregroundStyle(ev.drainPerHour > 1.5 ? .orange : .green)
+                                        .foregroundStyle(audit.totalDarkWakes > 4 ? .orange : .secondary)
+                                    Spacer()
                                 }
-                                TableColumn("DarkWakes") { ev in
-                                    Text("\(ev.darkWakeCount)")
-                                        .font(.system(.caption, design: .monospaced))
+                                if !audit.topWakeCulprits.isEmpty {
+                                    HStack(spacing: 6) {
+                                        Text("Top wakes:")
+                                            .font(.caption2)
+                                            .foregroundStyle(.secondary)
+                                        ForEach(audit.topWakeCulprits.prefix(3)) { c in
+                                            StatusBadge(text: "\(c.reason) ×\(c.count)", color: .orange)
+                                        }
+                                        Spacer()
+                                    }
                                 }
-                                .width(68)
-                                TableColumn("Wake Reason", value: \.wakeReason)
+                                Table(monitor.extended.sleepDrainEvents) {
+                                    TableColumn("Sleep → Wake") { ev in
+                                        Text("\(ev.sleepStart.formatted(date: .omitted, time: .shortened))–\(ev.wakeEnd.formatted(date: .omitted, time: .shortened))")
+                                            .font(.system(.caption, design: .monospaced))
+                                    }
+                                    TableColumn("Drop") { ev in
+                                        Text(String(format: "-%d%% · %.1f Wh (%.1f%%/h)", ev.drainPercent, ev.drainWh(fullPackWh: b.fullPackWh), ev.drainPerHour))
+                                            .font(.system(.caption, design: .monospaced))
+                                            .foregroundStyle(ev.drainPerHour > 1.5 ? .orange : .green)
+                                    }
+                                    TableColumn("DarkWakes") { ev in
+                                        Text("\(ev.darkWakeCount)")
+                                            .font(.system(.caption, design: .monospaced))
+                                    }
+                                    .width(68)
+                                    TableColumn("Wake Reason", value: \.wakeReason)
+                                }
+                                .tableStyle(.inset(alternatesRowBackgrounds: true))
+                                .frame(minHeight: 130)
                             }
-                            .tableStyle(.inset(alternatesRowBackgrounds: true))
-                            .frame(minHeight: 130)
                         }
                     }
 
@@ -277,6 +306,19 @@ struct BatteryDeepHealthView: View {
                                 Text("VoltScope logs one daily snapshot automatically to chart long-term capacity wear over months.")
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
+                            }
+                            if let fc = monitor.batteryForecast {
+                                HStack(spacing: 12) {
+                                    Text(String(format: "Wear: %.2f%%/100 cycles", fc.wearPercentPer100Cycles))
+                                        .font(.system(.caption, design: .monospaced))
+                                        .foregroundStyle(.secondary)
+                                    if let d = fc.projected80Date {
+                                        Text("Est. 80% date: \(d.formatted(.dateTime.month(.abbreviated).year()))")
+                                            .font(.system(.caption, design: .monospaced).weight(.semibold))
+                                            .foregroundStyle(.green)
+                                    }
+                                    Spacer()
+                                }
                             }
                             if !monitor.batteryHistory.isEmpty {
                                 HStack {

@@ -39,6 +39,7 @@ public struct SleepDrainEvent: Sendable, Codable, Identifiable, Hashable {
     public let endSoc: Int
     public let darkWakeCount: Int
     public let wakeReason: String
+    public let darkWakeReasons: [String: Int]
 
     public init(
         id: UUID = UUID(),
@@ -47,7 +48,8 @@ public struct SleepDrainEvent: Sendable, Codable, Identifiable, Hashable {
         startSoc: Int,
         endSoc: Int,
         darkWakeCount: Int = 0,
-        wakeReason: String = "User / System Wake"
+        wakeReason: String = "User / System Wake",
+        darkWakeReasons: [String: Int] = [:]
     ) {
         self.id = id
         self.sleepStart = sleepStart
@@ -56,6 +58,23 @@ public struct SleepDrainEvent: Sendable, Codable, Identifiable, Hashable {
         self.endSoc = endSoc
         self.darkWakeCount = darkWakeCount
         self.wakeReason = wakeReason
+        self.darkWakeReasons = darkWakeReasons
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, sleepStart, wakeEnd, startSoc, endSoc, darkWakeCount, wakeReason, darkWakeReasons
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        sleepStart = try c.decode(Date.self, forKey: .sleepStart)
+        wakeEnd = try c.decode(Date.self, forKey: .wakeEnd)
+        startSoc = try c.decode(Int.self, forKey: .startSoc)
+        endSoc = try c.decode(Int.self, forKey: .endSoc)
+        darkWakeCount = try c.decode(Int.self, forKey: .darkWakeCount)
+        wakeReason = try c.decode(String.self, forKey: .wakeReason)
+        darkWakeReasons = try c.decodeIfPresent([String: Int].self, forKey: .darkWakeReasons) ?? [:]
     }
 
     public var durationHours: Double {
@@ -69,6 +88,57 @@ public struct SleepDrainEvent: Sendable, Codable, Identifiable, Hashable {
     public var drainPerHour: Double {
         guard durationHours >= 0.05 else { return 0 }
         return Double(drainPercent) / durationHours
+    }
+
+    public func drainWh(fullPackWh: Double) -> Double {
+        max(0, fullPackWh) * Double(drainPercent) / 100.0
+    }
+}
+
+public struct WakeCulpritRank: Sendable, Codable, Identifiable, Hashable {
+    public var id: String { reason }
+    public let reason: String
+    public let count: Int
+}
+
+public struct SleepDrainAuditSummary: Sendable, Codable, Hashable {
+    public let sessionCount: Int
+    public let totalSleepHours: Double
+    public let totalDrainPercent: Int
+    public let totalDrainWh: Double
+    public let averageDrainPerHour: Double
+    public let totalDarkWakes: Int
+    public let topWakeCulprits: [WakeCulpritRank]
+
+    public static func summarize(_ events: [SleepDrainEvent], fullPackWh: Double) -> SleepDrainAuditSummary {
+        let totalHours = events.reduce(0.0) { $0 + $1.durationHours }
+        let totalPct = events.reduce(0) { $0 + $1.drainPercent }
+        let totalWh = events.reduce(0.0) { $0 + $1.drainWh(fullPackWh: fullPackWh) }
+        let totalDark = events.reduce(0) { $0 + $1.darkWakeCount }
+        let avgRate = totalHours >= 0.05 ? (Double(totalPct) / totalHours) : 0
+
+        var counts: [String: Int] = [:]
+        for ev in events {
+            for (reason, c) in ev.darkWakeReasons {
+                counts[reason, default: 0] += c
+            }
+            if !ev.wakeReason.isEmpty && ev.wakeReason != "User / System Wake" && ev.darkWakeReasons.isEmpty {
+                counts[ev.wakeReason, default: 0] += 1
+            }
+        }
+        let ranked = counts
+            .map { WakeCulpritRank(reason: $0.key, count: $0.value) }
+            .sorted { a, b in a.count != b.count ? a.count > b.count : a.reason < b.reason }
+
+        return SleepDrainAuditSummary(
+            sessionCount: events.count,
+            totalSleepHours: totalHours,
+            totalDrainPercent: totalPct,
+            totalDrainWh: totalWh,
+            averageDrainPerHour: avgRate,
+            totalDarkWakes: totalDark,
+            topWakeCulprits: Array(ranked.prefix(5))
+        )
     }
 }
 
@@ -371,13 +441,14 @@ public struct ExtendedSystemTelemetry: Sendable, Codable, Hashable {
     public let topProcesses: [ProcessEnergyEntry]
     public let fans: [SMCFanReading]
     public let smcBatteryRailWatts: Double?
+    public let subsystemPower: SubsystemPowerBreakdown?
     public let accessoryBatteries: [AccessoryBatteryInfo]
     public let powerPolicy: SystemPowerPolicy
 
     public static let empty = ExtendedSystemTelemetry(
         usageHistory: [], sleepDrainEvents: [], cableEMarkers: [],
         connectedDevices: [], usbHostPorts: [], topProcesses: [], fans: [],
-        smcBatteryRailWatts: nil, accessoryBatteries: [], powerPolicy: .empty
+        smcBatteryRailWatts: nil, subsystemPower: nil, accessoryBatteries: [], powerPolicy: .empty
     )
 
     public init(
@@ -389,6 +460,7 @@ public struct ExtendedSystemTelemetry: Sendable, Codable, Hashable {
         topProcesses: [ProcessEnergyEntry] = [],
         fans: [SMCFanReading] = [],
         smcBatteryRailWatts: Double? = nil,
+        subsystemPower: SubsystemPowerBreakdown? = nil,
         accessoryBatteries: [AccessoryBatteryInfo] = [],
         powerPolicy: SystemPowerPolicy = .empty
     ) {
@@ -400,6 +472,7 @@ public struct ExtendedSystemTelemetry: Sendable, Codable, Hashable {
         self.topProcesses = topProcesses
         self.fans = fans
         self.smcBatteryRailWatts = smcBatteryRailWatts
+        self.subsystemPower = subsystemPower
         self.accessoryBatteries = accessoryBatteries
         self.powerPolicy = powerPolicy
     }

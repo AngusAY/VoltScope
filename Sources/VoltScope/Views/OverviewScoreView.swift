@@ -129,7 +129,7 @@ struct OverviewScoreView: View {
                         )
                 )
 
-                // 2. Live Energy Flow Schematic
+                // 2. Live Energy Flow Schematic + Apple Silicon Subsystem Breakdown
                 InstrumentSection(
                     "Live Power Flow",
                     trailing: snap.liveVbusVolts.map { v in
@@ -137,7 +137,13 @@ struct OverviewScoreView: View {
                     } ?? "Battery Supply",
                     helpTerm: .vbus
                 ) {
-                    PowerFlowSchematicView(snapshot: snap, cRate: intel.currentCRate)
+                    VStack(alignment: .leading, spacing: 10) {
+                        PowerFlowSchematicView(snapshot: snap, cRate: intel.currentCRate)
+                        if let sub = monitor.extended.subsystemPower {
+                            Divider()
+                            SubsystemPowerStripView(breakdown: sub, totalSystemWatts: snap.liveSystemLoadWatts)
+                        }
+                    }
                 }
 
                 // 3. 24-Hour Battery Usage History & Top Power-Draining Processes
@@ -226,9 +232,21 @@ struct OverviewScoreView: View {
                                 intel.idealCRate.map { String(format: "%.2f C", $0) } ?? "Not reported"
                             )
                             Divider()
-                            KeyValueRow("ETA to 50%", formatETA(intel.eta.minutesTo50))
-                            KeyValueRow("ETA to 80%", formatETA(intel.eta.minutesTo80))
-                            KeyValueRow("ETA to 100%", formatETA(intel.eta.minutesTo100 ?? snap.battery.avgTimeToFullMin))
+                            if snap.isExternalConnected {
+                                KeyValueRow("ETA to 50%", formatETA(intel.eta.minutesTo50))
+                                KeyValueRow("ETA to 80%", formatETA(intel.eta.minutesTo80))
+                                KeyValueRow("ETA to 100%", formatETA(intel.eta.minutesTo100 ?? snap.battery.avgTimeToFullMin))
+                            } else if let rt = intel.runtimeProfile {
+                                KeyValueRow(
+                                    "At Current (\(String(format: "%.1f W", rt.currentLoadWatts)))",
+                                    formatETA(rt.currentLoadMinutes),
+                                    tint: .orange
+                                )
+                                KeyValueRow("Light / Idle (6 W)", formatETA(rt.lightLoadMinutes), tint: .green)
+                                KeyValueRow("Heavy Load (25 W)", formatETA(rt.heavyLoadMinutes), tint: .secondary)
+                            } else {
+                                KeyValueRow("ETA to 100%", formatETA(snap.battery.avgTimeToFullMin))
+                            }
                         }
                     }
 

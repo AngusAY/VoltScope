@@ -13,6 +13,7 @@ public struct TelemetryPoint: Sendable, Identifiable, Hashable {
     public let efficiencyPct: Double
     public let socPercent: Int
     public let batteryTempC: Double
+    public let maxFanRPM: Double
 
     public init(
         id: UUID = UUID(),
@@ -24,7 +25,8 @@ public struct TelemetryPoint: Sendable, Identifiable, Hashable {
         ibusAmps: Double,
         efficiencyPct: Double,
         socPercent: Int,
-        batteryTempC: Double
+        batteryTempC: Double,
+        maxFanRPM: Double = 0
     ) {
         self.id = id
         self.timestamp = timestamp
@@ -36,6 +38,7 @@ public struct TelemetryPoint: Sendable, Identifiable, Hashable {
         self.efficiencyPct = efficiencyPct
         self.socPercent = socPercent
         self.batteryTempC = batteryTempC
+        self.maxFanRPM = maxFanRPM
     }
 }
 
@@ -71,6 +74,12 @@ public final class PowerTelemetryMonitor {
     public private(set) var extended: ExtendedSystemTelemetry = .empty
     public private(set) var batteryHistory: [BatteryHealthHistoryEntry] = []
     public private(set) var estimatedCyclesTo80: Int?
+    public private(set) var batteryForecast: BatteryHealthForecast?
+
+    // Live Session Recorder (1-click CSV & Markdown Bench Report)
+    public private(set) var isRecordingSession: Bool = false
+    public private(set) var recordedPoints: [TelemetryPoint] = []
+    public private(set) var recordingStartedAt: Date?
 
     // Guided Battery Calibration Tracker (persisted across relaunches)
     public var calibrationStep: Int = 0 {
@@ -176,6 +185,7 @@ public final class PowerTelemetryMonitor {
     private let sessionStore: ChargingSessionStore
     private let batteryHistoryStore: BatteryHistoryStore
     private let smcClient: AppleSMCClient
+    private let ioReportReader = IOReportPowerReader()
     private var lastPowerLogRefresh: Date?
     private var lastSlowRefresh: Date?
     private var isRefreshingSnapshot = false
@@ -385,7 +395,11 @@ public final class PowerTelemetryMonitor {
     }
 
     public func setChargeLimiterMode(_ newMode: ChargeLimiterMode, applyImmediately: Bool = true) {
-        chargeLimiter.mode = newMode
+        if newMode == .topUpTo100 {
+            chargeLimiter.startTopUpTo100()
+        } else {
+            chargeLimiter.mode = newMode
+        }
         chargeLimiter.clearAutoActionSuspension()
         guard applyImmediately, chargeLimiter.isOptInEnabled else { return }
         let eval = chargeLimiter.evaluate(snapshot: snapshot)
@@ -409,6 +423,17 @@ public final class PowerTelemetryMonitor {
 
     public func ingest(_ snap: ChargerSnapshot) {
         self.snapshot = snap
+
+        if let restored = chargeLimiter.checkTopUpAutoRestore(snapshot: snap) {
+            eventTracker.appendCustom(
+                category: .limiter,
+                title: "Top-Up Complete — Limit Restored",
+                detail: "Automatically restored \(restored.displayName).",
+                severity: "info"
+            )
+            events = eventTracker.events
+            showToast("Top-Up complete — restored \(restored.displayName)")
+        }
 
         // Clear stale stress test verdict & refresh session baseline when unplugging or switching chargers
         let currentFP = ChargerProfileStore.fingerprint(for: snap)
@@ -503,23 +528,33 @@ public final class PowerTelemetryMonitor {
             currentCycleCount: snap.battery.cycleCount,
             currentHealthPercent: snap.battery.healthPercent
         )
+        self.batteryForecast = batteryHistoryStore.forecastTo80Percent(
+            currentCycleCount: snap.battery.cycleCount,
+            currentHealthPercent: snap.battery.healthPercent
+        )
         onSnapshotUpdated?(snap, intelligence)
 
         // History ring buffer (max 300 points = ~10 minutes at 2s; respects user pause toggle)
+        let currentMaxFan = extended.fans.map(\.currentRPM).max() ?? 0
+        let point = TelemetryPoint(
+            timestamp: snap.timestamp,
+            inputWatts: snap.liveInputWatts,
+            systemWatts: snap.liveSystemLoadWatts,
+            batteryWatts: snap.liveBatteryWatts,
+            vbusVolts: snap.liveVbusVolts ?? 0,
+            ibusAmps: snap.liveIbusAmps ?? 0,
+            efficiencyPct: snap.telemetry.chargerEfficiencyPct ?? 0,
+            socPercent: snap.battery.socMacOS,
+            batteryTempC: batteryHealth.peakBatteryTempC ?? snap.battery.temperatureC ?? 0,
+            maxFanRPM: currentMaxFan
+        )
         if !isHistoryPaused {
-            let point = TelemetryPoint(
-                timestamp: snap.timestamp,
-                inputWatts: snap.liveInputWatts,
-                systemWatts: snap.liveSystemLoadWatts,
-                batteryWatts: snap.liveBatteryWatts,
-                vbusVolts: snap.liveVbusVolts ?? 0,
-                ibusAmps: snap.liveIbusAmps ?? 0,
-                efficiencyPct: snap.telemetry.chargerEfficiencyPct ?? 0,
-                socPercent: snap.battery.socMacOS,
-                batteryTempC: batteryHealth.peakBatteryTempC ?? snap.battery.temperatureC ?? 0
-            )
             history.append(point)
             if history.count > 300 { history.removeFirst() }
+        }
+        if isRecordingSession {
+            recordedPoints.append(point)
+            if recordedPoints.count > 7200 { recordedPoints.removeFirst() }
         }
 
         // Auto-save charger profile & session benchmark tracking
@@ -637,18 +672,93 @@ public final class PowerTelemetryMonitor {
 
     /// Exports the live oscilloscope ring buffer as CSV.
     public func exportHistoryCSV() -> String {
-        var rows = ["Timestamp,InputW,SystemW,BatteryW,VbusV,IbusA,EfficiencyPct,SoCPct,BatteryTempC"]
+        Self.formatPointsCSV(history)
+    }
+
+    // MARK: - Live Session Recorder & Bench Report
+
+    public func startRecordingSession() {
+        recordedPoints = []
+        recordingStartedAt = Date()
+        isRecordingSession = true
+        showToast("Session recording started")
+    }
+
+    public func stopRecordingSession() {
+        isRecordingSession = false
+        showToast("Recorded \(recordedPoints.count) sample(s)")
+    }
+
+    public func clearRecordedSession() {
+        isRecordingSession = false
+        recordedPoints = []
+        recordingStartedAt = nil
+    }
+
+    public func exportRecordedSessionCSV() -> String {
+        Self.formatPointsCSV(recordedPoints.isEmpty ? history : recordedPoints)
+    }
+
+    public func exportRecordedBenchReportMarkdown() -> String {
+        let pts = recordedPoints.isEmpty ? history : recordedPoints
+        return Self.formatBenchReportMarkdown(points: pts, snapshot: snapshot, score: score)
+    }
+
+    public static func formatPointsCSV(_ points: [TelemetryPoint]) -> String {
+        var rows = ["Timestamp,InputW,SystemW,BatteryW,VbusV,IbusA,EfficiencyPct,SoCPct,BatteryTempC,MaxFanRPM"]
         let fmt = ISO8601DateFormatter()
-        for pt in history {
+        for pt in points {
             rows.append(String(
-                format: "%@,%.2f,%.2f,%.2f,%.3f,%.3f,%.1f,%d,%.2f",
+                format: "%@,%.2f,%.2f,%.2f,%.3f,%.3f,%.1f,%d,%.2f,%.0f",
                 fmt.string(from: pt.timestamp),
                 pt.inputWatts, pt.systemWatts, pt.batteryWatts,
                 pt.vbusVolts, pt.ibusAmps, pt.efficiencyPct,
-                pt.socPercent, pt.batteryTempC
+                pt.socPercent, pt.batteryTempC, pt.maxFanRPM
             ))
         }
         return rows.joined(separator: "\n")
+    }
+
+    public static func formatBenchReportMarkdown(
+        points: [TelemetryPoint],
+        snapshot: ChargerSnapshot,
+        score: ChargerScoreReport
+    ) -> String {
+        let fmt = ISO8601DateFormatter()
+        let count = points.count
+        let durSec: Double = {
+            guard let first = points.first, let last = points.last else { return 0 }
+            return max(0, last.timestamp.timeIntervalSince(first.timestamp))
+        }()
+        let avgIn = count > 0 ? points.reduce(0.0) { $0 + $1.inputWatts } / Double(count) : 0
+        let maxIn = points.map(\.inputWatts).max() ?? 0
+        let avgSys = count > 0 ? points.reduce(0.0) { $0 + $1.systemWatts } / Double(count) : 0
+        let maxSys = points.map(\.systemWatts).max() ?? 0
+        let avgBat = count > 0 ? points.reduce(0.0) { $0 + $1.batteryWatts } / Double(count) : 0
+        let vbusSamples = points.map(\.vbusVolts).filter { $0 > 1.0 }
+        let minV = vbusSamples.min() ?? 0
+        let maxV = vbusSamples.max() ?? 0
+        let maxTemp = points.map(\.batteryTempC).max() ?? 0
+        let maxFan = points.map(\.maxFanRPM).max() ?? 0
+        let adapterName = snapshot.adapter.map { "\($0.name ?? $0.familyName) (\($0.watts)W)" } ?? "Battery Only"
+
+        var lines: [String] = []
+        lines.append("# VoltScope Bench Session Report")
+        lines.append("")
+        lines.append("- **Generated:** \(fmt.string(from: Date()))")
+        lines.append("- **Mac:** \(snapshot.macProfile.displayName) (`\(snapshot.macModel)`)")
+        lines.append("- **Power Source:** \(adapterName) · Score **\(score.totalScore)/100 (\(score.grade))**")
+        lines.append(String(format: "- **Duration:** %.0f s (%d samples)", durSec, count))
+        lines.append("")
+        lines.append("| Metric | Average | Peak / Range |")
+        lines.append("| :--- | ---: | ---: |")
+        lines.append(String(format: "| DC-In Power | %.2f W | %.2f W peak |", avgIn, maxIn))
+        lines.append(String(format: "| System Load | %.2f W | %.2f W peak |", avgSys, maxSys))
+        lines.append(String(format: "| Battery Flow | %+.2f W | %d%% → %d%% SoC |", avgBat, points.first?.socPercent ?? snapshot.battery.socMacOS, points.last?.socPercent ?? snapshot.battery.socMacOS))
+        lines.append(String(format: "| VBUS Regulation | — | %.2f V – %.2f V |", minV, maxV))
+        lines.append(String(format: "| Peak Battery Temp | — | %.1f °C |", maxTemp))
+        lines.append(String(format: "| Peak Fan Speed | — | %.0f RPM |", maxFan))
+        return lines.joined(separator: "\n")
     }
 
     /// Exports the daily battery health history log as CSV.
@@ -682,6 +792,7 @@ public final class PowerTelemetryMonitor {
                         topProcesses: self.extended.topProcesses,
                         fans: self.extended.fans,
                         smcBatteryRailWatts: self.extended.smcBatteryRailWatts,
+                        subsystemPower: self.extended.subsystemPower,
                         accessoryBatteries: self.extended.accessoryBatteries,
                         powerPolicy: policy
                     )
@@ -698,6 +809,7 @@ public final class PowerTelemetryMonitor {
             let sysW = snap.liveSystemLoadWatts
             let assertions = snap.powerAssertions
             let smc = smcClient
+            let ioReport = ioReportReader
             let shouldScanProcsAndUSB = isForegroundUIVisible || isInitialSlowRefresh
             Task.detached(priority: .utility) { [weak self] in
                 let markers = CableAndUSBReader.readAllCableEMarkers()
@@ -710,6 +822,7 @@ public final class PowerTelemetryMonitor {
                 ) : []
                 let fans = smc.readFans()
                 let railW = smc.readBatteryRailWatts()
+                let subPower = ioReport.sampleDelta()
                 let acc = shouldScanProcsAndUSB ? ProcessAndSystemPowerReader.readAccessoryBatteries() : []
                 await MainActor.run { [weak self] in
                     guard let self else { return }
@@ -723,6 +836,7 @@ public final class PowerTelemetryMonitor {
                         topProcesses: shouldScanProcsAndUSB ? procs : self.extended.topProcesses,
                         fans: fans,
                         smcBatteryRailWatts: railW,
+                        subsystemPower: subPower ?? self.extended.subsystemPower,
                         accessoryBatteries: shouldScanProcsAndUSB ? acc : self.extended.accessoryBatteries,
                         powerPolicy: self.cachedPowerPolicy
                     )

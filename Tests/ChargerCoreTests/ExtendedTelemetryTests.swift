@@ -487,4 +487,156 @@ struct ExtendedTelemetryTests {
         #expect(ports[0].remoteWakeCount == 2)
         #expect(ports[0].powerStateSummary == "On 12% · Susp 38% · Off 50%")
     }
+
+    @Test("SleepDrainAuditSummary ranks wake culprits and computes Wh loss")
+    func sleepDrainAuditSummary() {
+        let now = Date()
+        let ev1 = SleepDrainEvent(
+            sleepStart: now.addingTimeInterval(-8 * 3600),
+            wakeEnd: now.addingTimeInterval(-2 * 3600),
+            startSoc: 90,
+            endSoc: 84,
+            darkWakeCount: 3,
+            wakeReason: "EC.LidOpen",
+            darkWakeReasons: ["EC.RTC": 2, "Bluetooth": 1]
+        )
+        let ev2 = SleepDrainEvent(
+            sleepStart: now.addingTimeInterval(-12 * 3600),
+            wakeEnd: now.addingTimeInterval(-10 * 3600),
+            startSoc: 95,
+            endSoc: 93,
+            darkWakeCount: 1,
+            wakeReason: "EC.LidOpen",
+            darkWakeReasons: ["EC.RTC": 1]
+        )
+        let summary = SleepDrainAuditSummary.summarize([ev1, ev2], fullPackWh: 70.0)
+        #expect(summary.sessionCount == 2)
+        #expect(summary.totalDrainPercent == 8)
+        #expect(abs(summary.totalDrainWh - 5.6) < 0.05)
+        #expect(abs(summary.averageDrainPerHour - 1.0) < 0.05)
+        #expect(summary.totalDarkWakes == 4)
+        #expect(summary.topWakeCulprits.first?.reason == "EC.RTC")
+        #expect(summary.topWakeCulprits.first?.count == 3)
+    }
+
+    @Test("IOReport unit conversion and BatteryRuntimeProfile workload estimates")
+    func ioReportUnitsAndRuntimeProfile() throws {
+        #expect(abs((IOReportPowerReader.convertToJoules(value: 1_000_000, unit: "uJ") ?? 0) - 1.0) < 1e-6)
+        #expect(abs((IOReportPowerReader.convertToJoules(value: 1_000_000, unit: "µJ") ?? 0) - 1.0) < 1e-6)
+        #expect(abs((IOReportPowerReader.convertToJoules(value: 500, unit: "mJ") ?? 0) - 0.5) < 1e-6)
+        #expect(abs((IOReportPowerReader.convertToJoules(value: 1_000_000_000, unit: "nJ") ?? 0) - 1.0) < 1e-6)
+        #expect(IOReportPowerReader.convertToJoules(value: 10, unit: "unknown") == nil)
+
+        let snap = ChargerSnapshot(
+            macModel: "Mac14,9",
+            macProfile: MacPowerProfile.lookup(modelIdentifier: "Mac14,9"),
+            isExternalConnected: false,
+            isCharging: false,
+            adapter: nil,
+            smcSensors: SMCSensorSnapshot(available: true, dcInWatts: 0, systemTotalWatts: 15.0),
+            battery: BatteryDeepSnapshot(
+                socMacOS: 50, designCapacityMah: 6000, nominalChargeCapacityMah: 6000,
+                rawMaxCapacityMah: 6000, rawCurrentCapacityMah: 3000,
+                voltageMv: 12000, instantAmperageMa: -1250, batteryPowerMw: -15000, cycleCount: 100
+            )
+        )
+        let report = ChargingIntelligenceAnalyzer().analyze(snapshot: snap)
+        let rt = try #require(report.runtimeProfile)
+        // 50% of ~69-72 Wh at 15 W => ~138-145 min; light 6W > current > heavy 25W
+        #expect(rt.lightLoadMinutes > (rt.currentLoadMinutes ?? 0))
+        #expect((rt.currentLoadMinutes ?? 0) > rt.heavyLoadMinutes)
+    }
+
+    @Test("Top-Up to 100% auto-restores prior limit on full charge or unplug")
+    func topUpAutoRestore() {
+        let controller = ChargeLimiterController(defaults: nil)
+        controller.isOptInEnabled = true
+        controller.mode = .limit(targetPct: 80, sailingDelta: 5)
+        controller.startTopUpTo100()
+        #expect(controller.mode == .topUpTo100)
+        #expect(controller.preTopUpMode == .limit(targetPct: 80, sailingDelta: 5))
+
+        // Still charging at 90% -> remains in topUpTo100
+        let at90 = ChargerSnapshot(
+            macModel: "Mac14,9",
+            macProfile: MacPowerProfile.lookup(modelIdentifier: "Mac14,9"),
+            isExternalConnected: true,
+            isCharging: true,
+            adapter: nil,
+            battery: BatteryDeepSnapshot(
+                socMacOS: 90, designCapacityMah: 6000, nominalChargeCapacityMah: 5800,
+                rawMaxCapacityMah: 5800, rawCurrentCapacityMah: 5220, cycleCount: 100
+            )
+        )
+        #expect(controller.checkTopUpAutoRestore(snapshot: at90) == nil)
+        #expect(controller.mode == .topUpTo100)
+
+        // Reaches 100% -> restores 80% limit
+        let at100 = ChargerSnapshot(
+            macModel: "Mac14,9",
+            macProfile: MacPowerProfile.lookup(modelIdentifier: "Mac14,9"),
+            isExternalConnected: true,
+            isCharging: false,
+            adapter: nil,
+            battery: BatteryDeepSnapshot(
+                socMacOS: 100, designCapacityMah: 6000, nominalChargeCapacityMah: 5800,
+                rawMaxCapacityMah: 5800, rawCurrentCapacityMah: 5800, cycleCount: 100
+            )
+        )
+        let restored = controller.checkTopUpAutoRestore(snapshot: at100)
+        #expect(restored == .limit(targetPct: 80, sailingDelta: 5))
+        #expect(controller.mode == .limit(targetPct: 80, sailingDelta: 5))
+        #expect(controller.preTopUpMode == nil)
+    }
+
+    @MainActor
+    @Test("Session CSV & Markdown bench report export and BatteryHealthForecast projection")
+    func benchReportAndBatteryForecast() throws {
+        let t0 = Date()
+        let pts = [
+            TelemetryPoint(timestamp: t0, inputWatts: 60, systemWatts: 20, batteryWatts: 36, vbusVolts: 20.0, ibusAmps: 3.0, efficiencyPct: 93, socPercent: 50, batteryTempC: 34.5, maxFanRPM: 1500),
+            TelemetryPoint(timestamp: t0.addingTimeInterval(60), inputWatts: 58, systemWatts: 22, batteryWatts: 32, vbusVolts: 19.8, ibusAmps: 2.93, efficiencyPct: 93, socPercent: 52, batteryTempC: 36.2, maxFanRPM: 2400)
+        ]
+        let csv = PowerTelemetryMonitor.formatPointsCSV(pts)
+        #expect(csv.contains("MaxFanRPM"))
+        #expect(csv.contains("2400"))
+
+        let snap = ChargerSnapshot(
+            macModel: "Mac14,9",
+            macProfile: MacPowerProfile.lookup(modelIdentifier: "Mac14,9"),
+            isExternalConnected: true,
+            isCharging: true,
+            adapter: AdapterSnapshot(watts: 60, currentMa: 3000, voltageMv: 20000, familyCode: 0xE000400A, familyName: "USB-C PD"),
+            battery: BatteryDeepSnapshot(
+                socMacOS: 52, designCapacityMah: 6000, nominalChargeCapacityMah: 5700,
+                rawMaxCapacityMah: 5700, rawCurrentCapacityMah: 2964, cycleCount: 200
+            )
+        )
+        let score = ChargerScorer.evaluate(snapshot: snap)
+        let md = PowerTelemetryMonitor.formatBenchReportMarkdown(points: pts, snapshot: snap, score: score)
+        #expect(md.contains("VoltScope Bench Session Report"))
+        #expect(md.contains("2400 RPM"))
+        #expect(md.contains("36.2 °C"))
+
+        // Battery forecast over 30 days & 10 cycles
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("voltscope-forecast-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let store = BatteryHistoryStore(directoryURL: tmpDir)
+        let d0 = Date(timeIntervalSince1970: 1_760_000_000)
+        let d1 = d0.addingTimeInterval(30 * 86400)
+        store.recordDaily(snapshot: ChargerSnapshot(
+            timestamp: d0, macModel: "Mac14,9", macProfile: MacPowerProfile.lookup(modelIdentifier: "Mac14,9"),
+            isExternalConnected: false, isCharging: false, adapter: nil,
+            battery: BatteryDeepSnapshot(socMacOS: 80, designCapacityMah: 6000, nominalChargeCapacityMah: 5520, rawMaxCapacityMah: 5520, rawCurrentCapacityMah: 4416, cycleCount: 200)
+        ), avgWeightedRaMOhm: 80)
+        store.recordDaily(snapshot: ChargerSnapshot(
+            timestamp: d1, macModel: "Mac14,9", macProfile: MacPowerProfile.lookup(modelIdentifier: "Mac14,9"),
+            isExternalConnected: false, isCharging: false, adapter: nil,
+            battery: BatteryDeepSnapshot(socMacOS: 80, designCapacityMah: 6000, nominalChargeCapacityMah: 5460, rawMaxCapacityMah: 5460, rawCurrentCapacityMah: 4368, cycleCount: 210)
+        ), avgWeightedRaMOhm: 82)
+        let fc = try #require(store.forecastTo80Percent(currentCycleCount: 210, currentHealthPercent: 91.0, now: d1))
+        #expect(fc.cyclesTo80 > 0)
+        #expect(fc.wearPercentPer100Cycles > 0)
+        #expect(fc.projected80Date != nil)
+    }
 }

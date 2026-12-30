@@ -10,6 +10,10 @@ struct SettingsView: View {
     @AppStorage(MenuBarConfig.legacyFormatKey) private var legacyMenuBarFormat: String = "wattsAndSoc"
     @AppStorage("enable80Reminder") private var enable80Reminder: Bool = false
     @AppStorage("enable20Reminder") private var enable20Reminder: Bool = false
+    @AppStorage("enablePowerDropAlert") private var enablePowerDropAlert: Bool = false
+    @AppStorage("powerDropThresholdWatts") private var powerDropThresholdWatts: Int = 30
+    @AppStorage("enableTempAlert") private var enableTempAlert: Bool = false
+    @AppStorage("tempAlertThresholdC") private var tempAlertThresholdC: Int = 40
     @AppStorage("useCustomTargetWatts") private var useCustomTargetWatts: Bool = false
     @AppStorage("customTargetWattsValue") private var customTargetWattsValue: Int = 96
     @AppStorage("chargeLimiterOptIn") private var optInLimiter: Bool = false
@@ -495,6 +499,26 @@ struct SettingsView: View {
             Section("Alerts, Energy Cost & Privacy") {
                 Toggle("Notify at 80% Charge (Read-Only Reminder)", isOn: $enable80Reminder)
                 Toggle("Notify at 20% Low Battery", isOn: $enable20Reminder)
+                Toggle("Notify if Charger Power Drops Below Threshold", isOn: $enablePowerDropAlert)
+                if enablePowerDropAlert {
+                    Stepper(value: $powerDropThresholdWatts, in: 10...140, step: 5) {
+                        LabeledContent("Power Drop Threshold") {
+                            Text("\(powerDropThresholdWatts) W")
+                                .font(.system(.body, design: .monospaced))
+                                .monospacedDigit()
+                        }
+                    }
+                }
+                Toggle("Notify if Battery Temperature Exceeds Threshold", isOn: $enableTempAlert)
+                if enableTempAlert {
+                    Stepper(value: $tempAlertThresholdC, in: 34...50, step: 1) {
+                        LabeledContent("High Temperature Threshold") {
+                            Text("\(tempAlertThresholdC) °C")
+                                .font(.system(.body, design: .monospaced))
+                                .monospacedDigit()
+                        }
+                    }
+                }
                 Toggle("Redact Serial Numbers & UUIDs on Export", isOn: Binding(
                     get: { monitor.redactSerialsOnExport },
                     set: { monitor.redactSerialsOnExport = $0 }

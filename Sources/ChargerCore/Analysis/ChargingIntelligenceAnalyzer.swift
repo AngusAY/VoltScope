@@ -54,12 +54,41 @@ public struct SessionEnergyStats: Sendable, Codable, Hashable {
     }
 }
 
+public struct BatteryRuntimeProfile: Sendable, Codable, Hashable {
+    public let remainingWh: Double
+    public let currentLoadWatts: Double
+    public let currentLoadMinutes: Int?
+    public let lightLoadWatts: Double
+    public let lightLoadMinutes: Int
+    public let heavyLoadWatts: Double
+    public let heavyLoadMinutes: Int
+
+    public init(
+        remainingWh: Double,
+        currentLoadWatts: Double,
+        currentLoadMinutes: Int?,
+        lightLoadWatts: Double = 6.0,
+        lightLoadMinutes: Int,
+        heavyLoadWatts: Double = 25.0,
+        heavyLoadMinutes: Int
+    ) {
+        self.remainingWh = remainingWh
+        self.currentLoadWatts = currentLoadWatts
+        self.currentLoadMinutes = currentLoadMinutes
+        self.lightLoadWatts = lightLoadWatts
+        self.lightLoadMinutes = lightLoadMinutes
+        self.heavyLoadWatts = heavyLoadWatts
+        self.heavyLoadMinutes = heavyLoadMinutes
+    }
+}
+
 public struct ChargingIntelligenceReport: Sendable, Codable, Hashable {
     public let bottleneck: BottleneckDiagnosis
     public let phase: ChargingPhase
     public let currentCRate: Double
     public let idealCRate: Double?
     public let eta: ChargeTimeEstimate
+    public let runtimeProfile: BatteryRuntimeProfile?
     public let energy: SessionEnergyStats
     public let hadPriorThermalLimiting: Bool
 
@@ -69,6 +98,7 @@ public struct ChargingIntelligenceReport: Sendable, Codable, Hashable {
         currentCRate: Double,
         idealCRate: Double?,
         eta: ChargeTimeEstimate,
+        runtimeProfile: BatteryRuntimeProfile? = nil,
         energy: SessionEnergyStats,
         hadPriorThermalLimiting: Bool = false
     ) {
@@ -77,6 +107,7 @@ public struct ChargingIntelligenceReport: Sendable, Codable, Hashable {
         self.currentCRate = currentCRate
         self.idealCRate = idealCRate
         self.eta = eta
+        self.runtimeProfile = runtimeProfile
         self.energy = energy
         self.hadPriorThermalLimiting = hadPriorThermalLimiting
     }
@@ -165,6 +196,7 @@ public final class ChargingIntelligenceAnalyzer: @unchecked Sendable {
             isActivelyThermallyThrottled: isActivelyThermallyThrottled
         )
         let eta = estimateChargeTimes(snapshot: snapshot, batW: batW, fullWh: fullWh)
+        let runtimeProfile = estimateBatteryRuntime(snapshot: snapshot, sysW: sysW, batW: batW, fullWh: fullWh)
 
         let dur = sessionStart.map { snapshot.timestamp.timeIntervalSince($0) } ?? 0
         let cost = (wallInputWh / 1000.0) * max(0, electricityRatePerKWh)
@@ -184,6 +216,7 @@ public final class ChargingIntelligenceAnalyzer: @unchecked Sendable {
             currentCRate: cRate,
             idealCRate: snapshot.battery.idealCRate,
             eta: eta,
+            runtimeProfile: runtimeProfile,
             energy: energy,
             hadPriorThermalLimiting: hadPriorThermal
         )
@@ -359,6 +392,40 @@ public final class ChargingIntelligenceAnalyzer: @unchecked Sendable {
             minutesTo100: mins(to: 100, taperMultiplier: 0.65),
             isDrainingWhilePlugged: false,
             netBatteryWatts: batW
+        )
+    }
+
+    private func estimateBatteryRuntime(
+        snapshot: ChargerSnapshot,
+        sysW: Double,
+        batW: Double,
+        fullWh: Double
+    ) -> BatteryRuntimeProfile? {
+        let socFrac = min(1.0, max(0.0, Double(snapshot.battery.socMacOS) / 100.0))
+        let remainingWh = fullWh * socFrac
+        guard remainingWh > 0.1 else { return nil }
+
+        let activeDrawW: Double
+        if !snapshot.isExternalConnected {
+            activeDrawW = max(abs(batW), sysW)
+        } else {
+            activeDrawW = sysW
+        }
+
+        let currentMins: Int? = activeDrawW >= 1.0 ? Int((remainingWh / activeDrawW * 60.0).rounded()) : nil
+        let lightW = 6.0
+        let heavyW = 25.0
+        let lightMins = Int((remainingWh / lightW * 60.0).rounded())
+        let heavyMins = Int((remainingWh / heavyW * 60.0).rounded())
+
+        return BatteryRuntimeProfile(
+            remainingWh: remainingWh,
+            currentLoadWatts: activeDrawW,
+            currentLoadMinutes: currentMins,
+            lightLoadWatts: lightW,
+            lightLoadMinutes: lightMins,
+            heavyLoadWatts: heavyW,
+            heavyLoadMinutes: heavyMins
         )
     }
 }

@@ -93,6 +93,7 @@ struct VoltScopeApp: App {
 
     private func bootstrapMonitorIfNeeded() {
         appDelegate.monitor = monitor
+        VoltScopeIntentBridge.shared.monitor = monitor
         appDelegate.installWakeObserverIfNeeded()
         if monitor.onSnapshotUpdated == nil {
             monitor.onSnapshotUpdated = { snap, intel in
@@ -122,6 +123,32 @@ struct VoltScopeApp: App {
                         body: intel.bottleneck.detail,
                         cooldownSec: 600
                     )
+                }
+                if defaults.bool(forKey: "enablePowerDropAlert"),
+                   snap.isExternalConnected,
+                   !snap.isPowerTelemetrySettling {
+                    let thresholdW = Double(defaults.object(forKey: "powerDropThresholdWatts") as? Int ?? 30)
+                    let ratedW = Double(snap.adapter?.watts ?? 0)
+                    if ratedW > thresholdW && snap.isCharging && snap.liveInputWatts > 0.5 && snap.liveInputWatts < thresholdW {
+                        AlertAndLaunchManager.shared.postAlertIfAllowed(
+                            key: "powerDrop",
+                            title: "Charger Power Dropped (\(String(format: "%.0f W", snap.liveInputWatts)))",
+                            body: "DC-In fell below your \(Int(thresholdW)) W alert threshold on a \(Int(ratedW)) W adapter (multi-port sharing or loose cable).",
+                            cooldownSec: 600
+                        )
+                    }
+                }
+                if defaults.bool(forKey: "enableTempAlert") {
+                    let tempLimit = Double(defaults.object(forKey: "tempAlertThresholdC") as? Int ?? 40)
+                    let peakT = snap.smcSensors.batteryTempsC.max() ?? snap.battery.temperatureC ?? 0
+                    if peakT >= tempLimit {
+                        AlertAndLaunchManager.shared.postAlertIfAllowed(
+                            key: "highTemp",
+                            title: String(format: "High Battery Temperature (%.1f °C)", peakT),
+                            body: "Battery temperature exceeded your \(Int(tempLimit)) °C threshold.",
+                            cooldownSec: 600
+                        )
+                    }
                 }
             }
             AlertAndLaunchManager.shared.requestNotificationPermission()

@@ -266,6 +266,16 @@ struct MenuBarPopoverView: View {
                         monitor.intelligence.bottleneck.limitingFactor,
                         tint: severityColor(monitor.intelligence.bottleneck.severity)
                     )
+                } else if let rt = monitor.intelligence.runtimeProfile {
+                    let lightH = rt.lightLoadMinutes / 60
+                    let lightM = rt.lightLoadMinutes % 60
+                    let heavyH = rt.heavyLoadMinutes / 60
+                    let heavyM = rt.heavyLoadMinutes % 60
+                    compactRow(
+                        "Light / Heavy Est.",
+                        String(format: "%dh%02dm / %dh%02dm", lightH, lightM, heavyH, heavyM),
+                        tint: .secondary
+                    )
                 }
             }
 

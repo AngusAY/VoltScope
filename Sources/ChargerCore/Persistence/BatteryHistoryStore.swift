@@ -1,5 +1,24 @@
 import Foundation
 
+public struct BatteryHealthForecast: Sendable, Codable, Hashable {
+    public let cyclesTo80: Int
+    public let wearPercentPer100Cycles: Double
+    public let estimatedMonthsTo80: Double?
+    public let projected80Date: Date?
+
+    public init(
+        cyclesTo80: Int,
+        wearPercentPer100Cycles: Double,
+        estimatedMonthsTo80: Double? = nil,
+        projected80Date: Date? = nil
+    ) {
+        self.cyclesTo80 = cyclesTo80
+        self.wearPercentPer100Cycles = wearPercentPer100Cycles
+        self.estimatedMonthsTo80 = estimatedMonthsTo80
+        self.projected80Date = projected80Date
+    }
+}
+
 /// Persists daily battery health snapshots (`battery-history.json`) for long-term wear tracking.
 public final class BatteryHistoryStore: @unchecked Sendable {
     private let fileURL: URL
@@ -76,6 +95,51 @@ public final class BatteryHistoryStore: @unchecked Sendable {
         let lossPerCycle = lostSoFar / Double(currentCycleCount)
         guard lossPerCycle > 0.001 else { return nil }
         return Int((remainingHealth / lossPerCycle).rounded())
+    }
+
+    /// Computes wear rate (%/100 cycles) and projected calendar date to reach 80% AppleCare threshold.
+    public func forecastTo80Percent(
+        currentCycleCount: Int,
+        currentHealthPercent: Double,
+        now: Date = Date()
+    ) -> BatteryHealthForecast? {
+        guard let cyclesTo80 = estimatedCyclesTo80Percent(
+            currentCycleCount: currentCycleCount,
+            currentHealthPercent: currentHealthPercent
+        ), cyclesTo80 > 0 else {
+            return nil
+        }
+
+        let remainingHealth = max(0.1, currentHealthPercent - 80.0)
+        let wearPer100 = (remainingHealth / Double(cyclesTo80)) * 100.0
+
+        // Estimate cycles per day from history spanning >= 7 days & >= 2 cycles
+        var estMonths: Double?
+        var projDate: Date?
+        if entries.count >= 2, let first = entries.first, let last = entries.last {
+            let fmt = DateFormatter()
+            fmt.locale = Locale(identifier: "en_US_POSIX")
+            fmt.dateFormat = "yyyy-MM-dd"
+            if let d0 = fmt.date(from: first.dateString),
+               let d1 = fmt.date(from: last.dateString) {
+                let days = d1.timeIntervalSince(d0) / 86400.0
+                let dCycles = last.cycleCount - first.cycleCount
+                if days >= 7 && dCycles >= 2 {
+                    let cyclesPerDay = Double(dCycles) / days
+                    let daysRemaining = Double(cyclesTo80) / cyclesPerDay
+                    let cappedDays = min(3650.0, max(1.0, daysRemaining))
+                    estMonths = cappedDays / 30.4375
+                    projDate = now.addingTimeInterval(cappedDays * 86400.0)
+                }
+            }
+        }
+
+        return BatteryHealthForecast(
+            cyclesTo80: cyclesTo80,
+            wearPercentPer100Cycles: wearPer100,
+            estimatedMonthsTo80: estMonths,
+            projected80Date: projDate
+        )
     }
 
     /// Exports logged battery health history as RFC-4180 CSV.
