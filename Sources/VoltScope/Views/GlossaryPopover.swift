@@ -257,7 +257,7 @@ struct HelpPopoverButton: View {
                 .foregroundStyle(.secondary)
         }
         .buttonStyle(.plain)
-        .help("Explain \(term.title)")
+        .help(L10n.tr("Explain %@", term.title))
         .popover(isPresented: $isPresented, arrowEdge: .bottom) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(term.title)
@@ -267,7 +267,7 @@ struct HelpPopoverButton: View {
                     .foregroundStyle(.primary)
                 Divider()
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Why it matters")
+                    Text(L10n.tr("Why it matters"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text(term.whyItMatters)
@@ -275,7 +275,7 @@ struct HelpPopoverButton: View {
                         .foregroundStyle(.secondary)
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Rule of thumb")
+                    Text(L10n.tr("Rule of thumb"))
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(.secondary)
                     Text(term.healthyRange)

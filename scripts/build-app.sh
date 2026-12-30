@@ -67,6 +67,24 @@ cp "$BIN_DIR/voltscope-smc" "$HELPERS_DIR/voltscope-smc"
 cp "$BIN_DIR/voltscope-cli" "$HELPERS_DIR/voltscope-cli"
 chmod +x "$MACOS_DIR/VoltScope" "$HELPERS_DIR/voltscope-smc" "$HELPERS_DIR/voltscope-cli"
 
+# Embed SwiftPM localization resource bundle and top-level .lproj folders
+CHARGER_CORE_BUNDLE="$BIN_DIR/VoltScope_ChargerCore.bundle"
+if [[ -d "$CHARGER_CORE_BUNDLE" ]]; then
+    echo "==> Embedding ChargerCore localization resources..."
+    ditto "$CHARGER_CORE_BUNDLE" "$RESOURCES_DIR/VoltScope_ChargerCore.bundle"
+    LPROJ_SRC="$CHARGER_CORE_BUNDLE/Contents/Resources"
+    if [[ ! -d "$LPROJ_SRC" ]]; then
+        LPROJ_SRC="$CHARGER_CORE_BUNDLE"
+    fi
+    for lproj in "$LPROJ_SRC"/*.lproj; do
+        if [[ -d "$lproj" ]]; then
+            ditto "$lproj" "$RESOURCES_DIR/$(basename "$lproj")"
+        fi
+    done
+else
+    echo "Warning: VoltScope_ChargerCore.bundle not found in $BIN_DIR" >&2
+fi
+
 # Embed Sparkle.framework for in-app updates
 SPARKLE_SRC="$ROOT_DIR/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework"
 if [[ ! -d "$SPARKLE_SRC" ]]; then
@@ -110,6 +128,24 @@ cat > "$CONTENTS_DIR/Info.plist" << EOF
 <dict>
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hant</string>
+        <string>zh-Hans</string>
+        <string>ja</string>
+        <string>ko</string>
+        <string>es</string>
+        <string>de</string>
+        <string>fr</string>
+        <string>pt-BR</string>
+        <string>it</string>
+        <string>nl</string>
+        <string>ru</string>
+        <string>pl</string>
+        <string>vi</string>
+        <string>th</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>VoltScope</string>
     <key>CFBundleIconFile</key>

@@ -29,14 +29,14 @@ struct DiagnosticLabTimelineView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 // 1. Testing Tools Workbench
-                InstrumentSection("Testing Tools") {
+                InstrumentSection(L10n.tr("Testing Tools")) {
                     VStack(alignment: .leading, spacing: 12) {
-                        Picker("Bench Tool", selection: $selectedToolTab) {
-                            Text("USB Accessory Meter (ΔW)").tag(0)
-                            Text("Multi-Port Splitter").tag(1)
-                            Text("Port Health Sweep").tag(2)
-                            Text("Charging Curve").tag(3)
-                            Text("Cable A/B & Flip").tag(4)
+                        Picker(L10n.tr("Bench Tool"), selection: $selectedToolTab) {
+                            Text(L10n.tr("USB Accessory Meter (ΔW)")).tag(0)
+                            Text(L10n.tr("Multi-Port Splitter")).tag(1)
+                            Text(L10n.tr("Port Health Sweep")).tag(2)
+                            Text(L10n.tr("Charging Curve")).tag(3)
+                            Text(L10n.tr("Cable A/B & Flip")).tag(4)
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
@@ -60,11 +60,11 @@ struct DiagnosticLabTimelineView: View {
 
                 // 2. Diagnostic Export
                 InstrumentSection(
-                    "Export Diagnostic Report",
-                    trailing: monitor.redactSerialsOnExport ? "Serial Redaction ON" : "Serial Redaction OFF"
+                    L10n.tr("Export Diagnostic Report"),
+                    trailing: monitor.redactSerialsOnExport ? L10n.tr("Serial Redaction ON") : L10n.tr("Serial Redaction OFF")
                 ) {
                     HStack(spacing: 10) {
-                        Toggle("Redact Serial Numbers & UUIDs", isOn: Binding(
+                        Toggle(L10n.tr("Redact Serial Numbers & UUIDs"), isOn: Binding(
                             get: { monitor.redactSerialsOnExport },
                             set: { monitor.redactSerialsOnExport = $0 }
                         ))
@@ -72,7 +72,7 @@ struct DiagnosticLabTimelineView: View {
 
                         Spacer()
 
-                        Button("Copy Markdown Report (⇧⌘C)") {
+                        Button(L10n.tr("Copy Markdown Report (⇧⌘C)")) {
                             let md = DiagnosticReportExporter.exportMarkdown(
                                 snapshot: monitor.snapshot,
                                 score: monitor.score,
@@ -80,17 +80,17 @@ struct DiagnosticLabTimelineView: View {
                                 redactSerialNumbers: monitor.redactSerialsOnExport
                             )
                             AlertAndLaunchManager.shared.copyToClipboard(md)
-                            exportNotice = "Copied Markdown report to clipboard."
-                            monitor.showToast("Copied Markdown report to clipboard")
+                            exportNotice = L10n.tr("Copied Markdown report to clipboard.")
+                            monitor.showToast(L10n.tr("Copied Markdown report to clipboard"))
                         }
-                        Button("Save JSON Snapshot…") {
+                        Button(L10n.tr("Save JSON Snapshot…")) {
                             let json = DiagnosticReportExporter.exportJSON(
                                 snapshot: monitor.snapshot,
                                 redactSerialNumbers: monitor.redactSerialsOnExport
                             )
                             AlertAndLaunchManager.shared.saveTextFile(defaultFilename: "voltscope-snapshot.json", content: json)
-                            exportNotice = "Saved JSON snapshot."
-                            monitor.showToast("Export dialog opened")
+                            exportNotice = L10n.tr("Saved JSON snapshot.")
+                            monitor.showToast(L10n.tr("Export dialog opened"))
                         }
                     }
                     .controlSize(.small)
@@ -100,47 +100,47 @@ struct DiagnosticLabTimelineView: View {
                 }
 
                 // 2.5 macOS Sleep & Power Settings
-                InstrumentSection("macOS Sleep & Power Settings", helpTerm: .powerNap) {
+                InstrumentSection(L10n.tr("macOS Sleep & Power Settings"), helpTerm: .powerNap) {
                     let p = monitor.extended.powerPolicy
                     HStack(spacing: 24) {
                         VStack(spacing: 5) {
-                            KeyValueRow("Low Power Mode (Batt / AC)", "\(p.lowPowerModeBattery ? "On" : "Off") / \(p.lowPowerModeAC ? "On" : "Off")")
-                            KeyValueRow("Power Nap (Batt / AC)", "\(p.powerNapBattery ? "On" : "Off") / \(p.powerNapAC ? "On" : "Off")", helpTerm: .powerNap)
+                            KeyValueRow(L10n.tr("Low Power Mode (Batt / AC)"), "\(p.lowPowerModeBattery ? L10n.tr("On") : L10n.tr("Off")) / \(p.lowPowerModeAC ? L10n.tr("On") : L10n.tr("Off"))")
+                            KeyValueRow(L10n.tr("Power Nap (Batt / AC)"), "\(p.powerNapBattery ? L10n.tr("On") : L10n.tr("Off")) / \(p.powerNapAC ? L10n.tr("On") : L10n.tr("Off"))", helpTerm: .powerNap)
                         }
                         Divider().frame(height: 44)
                         VStack(spacing: 5) {
-                            KeyValueRow("Hibernate Mode", "Mode \(p.hibernateMode)", helpTerm: .hibernate)
-                            KeyValueRow("Display Sleep (Batt / AC)", "\(p.displaySleepBatteryMin) min / \(p.displaySleepACMin) min")
+                            KeyValueRow(L10n.tr("Hibernate Mode"), L10n.tr("Mode %d", p.hibernateMode), helpTerm: .hibernate)
+                            KeyValueRow(L10n.tr("Display Sleep (Batt / AC)"), "\(p.displaySleepBatteryMin) min / \(p.displaySleepACMin) min")
                         }
                         Divider().frame(height: 44)
                         VStack(spacing: 5) {
-                            KeyValueRow("Wake on Network (AC)", p.wakeOnNetworkAC ? "Enabled" : "Off")
-                            KeyValueRow("pmset Estimate", p.pmsetTimeRemainingText ?? "—")
+                            KeyValueRow(L10n.tr("Wake on Network (AC)"), p.wakeOnNetworkAC ? L10n.tr("Enabled") : L10n.tr("Off"))
+                            KeyValueRow(L10n.tr("pmset Estimate"), p.pmsetTimeRemainingText ?? "—")
                         }
                     }
                 }
 
                 // 3. Apps Preventing Sleep & Thermal Inspector
                 InstrumentSection(
-                    "Apps Preventing Sleep",
-                    trailing: "\(monitor.snapshot.powerAssertions.count) active · Thermal: \(monitor.snapshot.thermalPressure.rawValue)",
+                    L10n.tr("Apps Preventing Sleep"),
+                    trailing: L10n.tr("%d active · Thermal: %@", monitor.snapshot.powerAssertions.count, L10n.tr(monitor.snapshot.thermalPressure.rawValue)),
                     helpTerm: .assertions
                 ) {
                     if monitor.snapshot.powerAssertions.isEmpty {
-                        Text("No active sleep/power assertions.")
+                        Text(L10n.tr("No active sleep/power assertions."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
                         Table(monitor.snapshot.powerAssertions) {
-                            TableColumn("Process", value: \.processName)
+                            TableColumn(L10n.tr("Process"), value: \.processName)
                                 .width(min: 120, ideal: 160)
                             TableColumn("PID") { a in
                                 Text("\(a.pid)").font(.system(.caption, design: .monospaced)).monospacedDigit()
                             }
                             .width(60)
-                            TableColumn("Assertion Type", value: \.assertionType)
+                            TableColumn(L10n.tr("Assertion Type"), value: \.assertionType)
                                 .width(min: 160, ideal: 210)
-                            TableColumn("Reason / Name", value: \.assertionName)
+                            TableColumn(L10n.tr("Reason / Name"), value: \.assertionName)
                         }
                         .tableStyle(.inset(alternatesRowBackgrounds: true))
                         .frame(minHeight: 150, maxHeight: 220)
@@ -148,41 +148,41 @@ struct DiagnosticLabTimelineView: View {
                 }
 
                 // 4. Filterable Session Event Timeline
-                InstrumentSection("Session Event Timeline", trailing: "\(filteredEvents.count) events") {
+                InstrumentSection(L10n.tr("Session Event Timeline"), trailing: L10n.tr("%d events", filteredEvents.count)) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
-                            Picker("Category", selection: $eventFilter) {
-                                Text("All").tag(TelemetryEventCategory?.none)
+                            Picker(L10n.tr("Category"), selection: $eventFilter) {
+                                Text(L10n.tr("All")).tag(TelemetryEventCategory?.none)
                                 ForEach(TelemetryEventCategory.allCases, id: \.self) { cat in
-                                    Text(cat.rawValue).tag(TelemetryEventCategory?.some(cat))
+                                    Text(cat.localizedLabel).tag(TelemetryEventCategory?.some(cat))
                                 }
                             }
                             .pickerStyle(.segmented)
                             .frame(maxWidth: 460)
                             Spacer()
-                            Button("Clear Timeline") { monitor.clearTimeline() }
+                            Button(L10n.tr("Clear Timeline")) { monitor.clearTimeline() }
                                 .controlSize(.small)
                         }
 
                         if filteredEvents.isEmpty {
-                            Text("No events recorded yet. Plug/unplug chargers, renegotiate PDOs, or run a stress test.")
+                            Text(L10n.tr("No events recorded yet. Plug/unplug chargers, renegotiate PDOs, or run a stress test."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
                             Table(filteredEvents) {
-                                TableColumn("Time") { ev in
+                                TableColumn(L10n.tr("Time")) { ev in
                                     Text(ev.timestamp.formatted(date: .omitted, time: .standard))
                                         .font(.system(.caption, design: .monospaced))
                                         .monospacedDigit()
                                 }
                                 .width(85)
-                                TableColumn("Category") { ev in
-                                    Text(ev.category.rawValue).font(.caption)
+                                TableColumn(L10n.tr("Category")) { ev in
+                                    Text(ev.category.localizedLabel).font(.caption)
                                 }
                                 .width(90)
-                                TableColumn("Event", value: \.title)
+                                TableColumn(L10n.tr("Event"), value: \.title)
                                     .width(min: 160, ideal: 220)
-                                TableColumn("Detail", value: \.detail)
+                                TableColumn(L10n.tr("Detail"), value: \.detail)
                             }
                             .tableStyle(.inset(alternatesRowBackgrounds: true))
                             .frame(minHeight: 140, maxHeight: 200)
@@ -191,18 +191,18 @@ struct DiagnosticLabTimelineView: View {
                 }
 
                 // 5. Searchable Raw IOKit & AppleSMC Inspector
-                InstrumentSection("Raw IOKit & AppleSMC Key Inspector", trailing: "\(filteredRawEntries.count) keys") {
+                InstrumentSection(L10n.tr("Raw IOKit & AppleSMC Key Inspector"), trailing: L10n.tr("%d keys", filteredRawEntries.count)) {
                     VStack(alignment: .leading, spacing: 8) {
-                        TextField("Filter by source, key, or value (e.g. TB0T, VBUS, CycleCount)…", text: $rawSearchText)
+                        TextField(L10n.tr("Filter by source, key, or value (e.g. TB0T, VBUS, CycleCount)…"), text: $rawSearchText)
                             .textFieldStyle(.roundedBorder)
                         Table(filteredRawEntries, selection: $selectedRawID) {
-                            TableColumn("Source", value: \.source)
+                            TableColumn(L10n.tr("Source"), value: \.source)
                                 .width(min: 120, ideal: 155)
-                            TableColumn("Key") { item in
+                            TableColumn(L10n.tr("Key")) { item in
                                 Text(item.key).font(.system(.caption, design: .monospaced))
                             }
                             .width(min: 150, ideal: 220)
-                            TableColumn("Value") { item in
+                            TableColumn(L10n.tr("Value")) { item in
                                 Text(item.value).font(.system(.caption, design: .monospaced)).monospacedDigit()
                             }
                         }

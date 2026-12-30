@@ -3,6 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "VoltScope",
+    defaultLocalization: "en",
     platforms: [
         .macOS(.v14)
     ],
@@ -18,6 +19,9 @@ let package = Package(
     targets: [
         .target(
             name: "ChargerCore",
+            resources: [
+                .process("Resources")
+            ],
             linkerSettings: [
                 .linkedFramework("IOKit"),
                 .linkedFramework("Foundation"),

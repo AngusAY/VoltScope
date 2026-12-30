@@ -12,12 +12,14 @@ public enum ChargeLimiterMode: Sendable, Codable, Hashable {
 
     public var displayName: String {
         switch self {
-        case .off: return "Off (macOS Default)"
+        case .off: return L10n.tr("Off (macOS Default)")
         case .limit(let target, let delta):
-            return delta > 0 ? "\(target)% Cap (Sailing \(max(20, target - delta))–\(target)%)" : "\(target)% Cap"
-        case .paused: return "Charging Paused"
-        case .topUpTo100: return "Top Up to 100%"
-        case .forceDischarge(let target): return "Force Discharge to \(target)%"
+            return delta > 0
+                ? L10n.tr("%d%% Cap (Sailing %d–%d%%)", target, max(20, target - delta), target)
+                : L10n.tr("%d%% Cap", target)
+        case .paused: return L10n.tr("Charging Paused")
+        case .topUpTo100: return L10n.tr("Top Up to 100%")
+        case .forceDischarge(let target): return L10n.tr("Force Discharge to %d%%", target)
         }
     }
 }
@@ -89,7 +91,7 @@ public final class ChargeLimiterController: @unchecked Sendable {
     public private(set) var isHelperBusy: Bool = false
     public private(set) var autoActionSuspendedReason: String?
     public private(set) var lastProbe: SMCChargeControlCapabilities?
-    public private(set) var lastStatusMessage: String = "Disabled (Read-Only Mode)"
+    public private(set) var lastStatusMessage: String = L10n.tr("Disabled (Read-Only Mode)")
     public private(set) var daemonStatusText: String = SMCHelperXPCClient.statusDescription
 
     public var hasActiveHardwareOverride: Bool {

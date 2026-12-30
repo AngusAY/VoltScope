@@ -88,7 +88,7 @@ struct MenuBarPopoverView: View {
 
             // 2. Pinned Footer Actions
             HStack(spacing: 6) {
-                Button("Open Inspector") {
+                Button(L10n.tr("Open Inspector")) {
                     openWindow(id: "main")
                     NSApp.activate(ignoringOtherApps: true)
                 }
@@ -105,7 +105,7 @@ struct MenuBarPopoverView: View {
                     Image(systemName: isCustomizing ? "checkmark" : "slider.horizontal.3")
                 }
                 .tint(isCustomizing ? .accentColor : nil)
-                .help(isCustomizing ? "Done Customizing" : "Customize Popover & Menu Bar")
+                .help(isCustomizing ? L10n.tr("Done Customizing") : L10n.tr("Customize Popover & Menu Bar"))
 
                 Button {
                     monitor.refreshNow()
@@ -113,7 +113,7 @@ struct MenuBarPopoverView: View {
                 } label: {
                     Image(systemName: "arrow.clockwise")
                 }
-                .help("Refresh Now")
+                .help(L10n.tr("Refresh Now"))
 
                 Button {
                     openSettings()
@@ -121,9 +121,9 @@ struct MenuBarPopoverView: View {
                 } label: {
                     Image(systemName: "gearshape")
                 }
-                .help("All Settings")
+                .help(L10n.tr("All Settings"))
 
-                Button("Quit") {
+                Button(L10n.tr("Quit")) {
                     NSApp.terminate(nil)
                 }
             }
@@ -189,7 +189,7 @@ struct MenuBarPopoverView: View {
                     }
                     if pop.showHeroGradeBadge && snap.isExternalConnected {
                         StatusBadge(
-                            text: "Grade \(monitor.score.grade.rawValue) (\(monitor.score.totalScore))",
+                            text: L10n.tr("Grade %@ (%d)", monitor.score.grade.rawValue, monitor.score.totalScore),
                             color: monitor.score.totalScore >= 82 ? .green : (monitor.score.totalScore >= 70 ? .accentColor : .orange)
                         )
                     }
@@ -197,8 +197,8 @@ struct MenuBarPopoverView: View {
                 if !pop.compactHeroHeader {
                     Text(
                         snap.isExternalConnected
-                            ? (snap.adapter?.displayTitle ?? "External Power") + " · " + monitor.intelligence.phase.rawValue
-                            : "On Battery · " + formattedTimeRemaining(snap: snap, policy: ext.powerPolicy)
+                            ? (snap.adapter?.displayTitle ?? L10n.tr("External Power")) + " · " + monitor.intelligence.phase.localizedLabel
+                            : L10n.tr("On Battery") + " · " + formattedTimeRemaining(snap: snap, policy: ext.powerPolicy)
                     )
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -229,18 +229,18 @@ struct MenuBarPopoverView: View {
         case .usageHistory:
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
-                    Text("USAGE HISTORY")
+                    Text(L10n.tr("USAGE HISTORY"))
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.tertiary)
                     Spacer()
-                    Text("24h · green = AC")
+                    Text(L10n.tr("24h · green = AC"))
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                 }
                 if !ext.usageHistory.isEmpty {
                     UsageHistoryBarChart(buckets: ext.usageHistory, height: isCompact ? 42 : 52)
                 } else {
-                    Text("Collecting power log…")
+                    Text(L10n.tr("Collecting power log…"))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .frame(height: isCompact ? 42 : 52, alignment: .center)
@@ -249,21 +249,21 @@ struct MenuBarPopoverView: View {
 
         case .powerAndTime:
             VStack(alignment: .leading, spacing: isCompact ? 3 : 4) {
-                sectionHeader("Power & Time")
-                compactRow("Source", snap.isExternalConnected ? "AC Power" : "Battery", tint: snap.isExternalConnected ? .green : .primary)
+                sectionHeader(L10n.tr("Power & Time"))
+                compactRow(L10n.tr("Source"), snap.isExternalConnected ? L10n.tr("AC Power") : L10n.tr("Battery"), tint: snap.isExternalConnected ? .green : .primary)
                 compactRow(
-                    snap.isExternalConnected ? "Time to full" : "Time remaining",
+                    snap.isExternalConnected ? L10n.tr("Time to full") : L10n.tr("Time remaining"),
                     formattedTimeRemaining(snap: snap, policy: ext.powerPolicy)
                 )
                 compactRow(
-                    "System / Battery",
+                    L10n.tr("System / Battery"),
                     String(format: "%.1f W / %+.1f W", snap.liveSystemLoadWatts, snap.liveBatteryWatts),
                     tint: snap.liveBatteryWatts >= 0 ? .green : .orange
                 )
                 if snap.isExternalConnected {
                     compactRow(
-                        "Bottleneck",
-                        monitor.intelligence.bottleneck.limitingFactor,
+                        L10n.tr("Bottleneck"),
+                        monitor.intelligence.bottleneck.localizedLimitingFactor,
                         tint: severityColor(monitor.intelligence.bottleneck.severity)
                     )
                 } else if let rt = monitor.intelligence.runtimeProfile {
@@ -272,7 +272,7 @@ struct MenuBarPopoverView: View {
                     let heavyH = rt.heavyLoadMinutes / 60
                     let heavyM = rt.heavyLoadMinutes % 60
                     compactRow(
-                        "Light / Heavy Est.",
+                        L10n.tr("Light / Heavy Est."),
                         String(format: "%dh%02dm / %dh%02dm", lightH, lightM, heavyH, heavyM),
                         tint: .secondary
                     )
@@ -281,9 +281,9 @@ struct MenuBarPopoverView: View {
 
         case .batteryHealth:
             VStack(alignment: .leading, spacing: isCompact ? 4 : 6) {
-                sectionHeader("Battery Health")
+                sectionHeader(L10n.tr("Battery Health"))
                 HStack {
-                    Text("Health \(String(format: "%.1f%%", b.healthPercent)) · \(b.cycleCount) cycles")
+                    Text(L10n.tr("Health %.1f%% · %d cycles", b.healthPercent, b.cycleCount))
                         .font(.system(.caption, design: .monospaced).weight(.semibold))
                     Spacer()
                     Text("\(b.nominalChargeCapacityMah ?? b.rawMaxCapacityMah) / \(b.designCapacityMah) mAh")
@@ -304,19 +304,19 @@ struct MenuBarPopoverView: View {
 
                 VStack(spacing: 3) {
                     compactRow(
-                        "Temperature",
+                        L10n.tr("Temperature"),
                         (monitor.batteryHealth.peakBatteryTempC ?? b.temperatureC).map { String(format: "%.1f °C", $0) } ?? "—"
                     )
-                    compactRow("Pack Voltage / Current", "\(b.voltageMv.map { String(format: "%.2f V", Double($0) / 1000.0) } ?? "—") · \(b.instantAmperageMa ?? b.amperageMa ?? 0) mA")
+                    compactRow(L10n.tr("Pack Voltage / Current"), "\(b.voltageMv.map { String(format: "%.2f V", Double($0) / 1000.0) } ?? "—") · \(b.instantAmperageMa ?? b.amperageMa ?? 0) mA")
                 }
             }
 
         case .powerAdapter:
             VStack(alignment: .leading, spacing: 3) {
-                sectionHeader("Power Adapter")
+                sectionHeader(L10n.tr("Power Adapter"))
                 compactRow(
-                    "Power",
-                    snap.adapter.map { String(format: "%.1f W / %d W rated", snap.liveInputWatts, $0.watts) } ?? "Connected"
+                    L10n.tr("Power"),
+                    snap.adapter.map { L10n.tr("%.1f W / %d W rated", snap.liveInputWatts, $0.watts) } ?? L10n.tr("Connected")
                 )
                 compactRow(
                     "VBUS / IBUS",
@@ -324,13 +324,13 @@ struct MenuBarPopoverView: View {
                 )
                 if let port = snap.activePowerPort {
                     let orient = port.plugOrientation.map { $0 != "Unplugged" ? " · \($0)" : "" } ?? ""
-                    compactRow("Active Port", port.name.replacingOccurrences(of: "Port-", with: "") + orient)
+                    compactRow(L10n.tr("Active Port"), port.name.replacingOccurrences(of: "Port-", with: "") + orient)
                 }
             }
 
         case .fans:
             VStack(alignment: .leading, spacing: 4) {
-                sectionHeader("Cooling Fans")
+                sectionHeader(L10n.tr("Cooling Fans"))
                 ForEach(ext.fans) { fan in
                     HStack(spacing: 8) {
                         Text(fan.name)
@@ -348,7 +348,7 @@ struct MenuBarPopoverView: View {
 
         case .topProcesses:
             VStack(alignment: .leading, spacing: 3) {
-                sectionHeader("Top Processes (Est. CPU Share)")
+                sectionHeader(L10n.tr("Top Processes (Est. CPU Share)"))
                 ForEach(ext.topProcesses.prefix(pop.topProcessCount)) { p in
                     HStack(spacing: 6) {
                         Text(p.name)
@@ -356,7 +356,7 @@ struct MenuBarPopoverView: View {
                             .lineLimit(1)
                             .truncationMode(.tail)
                         if p.hasSleepAssertion {
-                            Circle().fill(.orange).frame(width: 5, height: 5).help("Preventing sleep")
+                            Circle().fill(.orange).frame(width: 5, height: 5).help(L10n.tr("Preventing sleep"))
                         }
                         Spacer()
                         Text(String(format: "%.0f%% · ~%.1f W", p.cpuPercent, p.estimatedWatts))
@@ -369,22 +369,22 @@ struct MenuBarPopoverView: View {
 
         case .chargeLimiter:
             VStack(alignment: .leading, spacing: 5) {
-                sectionHeader("Charge Limiter")
+                sectionHeader(L10n.tr("Charge Limiter"))
                 HStack(spacing: 6) {
-                    Button("\(monitor.chargeLimiter.configuredTargetPct)% Cap") {
+                    Button(L10n.tr("%d%% Cap", monitor.chargeLimiter.configuredTargetPct)) {
                         monitor.setChargeLimiterMode(.limit(
                             targetPct: monitor.chargeLimiter.configuredTargetPct,
                             sailingDelta: monitor.chargeLimiter.configuredSailingDelta
                         ))
                     }
-                    Button("Pause") {
+                    Button(L10n.tr("Pause")) {
                         monitor.setChargeLimiterMode(.paused)
                     }
-                    Button("Top-Up") {
+                    Button(L10n.tr("Top-Up")) {
                         monitor.setChargeLimiterMode(.topUpTo100)
                     }
                     Spacer()
-                    Button("Reset") {
+                    Button(L10n.tr("Reset")) {
                         Task { await monitor.chargeLimiter.emergencyResetSMCAsync(privileged: true) }
                     }
                     .tint(.red)
@@ -405,11 +405,11 @@ struct MenuBarPopoverView: View {
 
         return VStack(spacing: isCompact ? 5 : 6) {
             HStack(spacing: 0) {
-                miniBenchCell("DC-IN", value: String(format: "%.1f W", inW), tint: snap.isExternalConnected ? .green : .secondary)
+                miniBenchCell(L10n.tr("DC-IN"), value: String(format: "%.1f W", inW), tint: snap.isExternalConnected ? .green : .secondary)
                 Divider().frame(height: 24)
-                miniBenchCell("SYSTEM", value: String(format: "%.1f W", sysW), tint: .accentColor)
+                miniBenchCell(L10n.tr("SYSTEM"), value: String(format: "%.1f W", sysW), tint: .accentColor)
                 Divider().frame(height: 24)
-                miniBenchCell("BATTERY", value: String(format: "%+.1f W", batW), tint: batW > 0.5 ? .green : (batW < -0.5 ? .orange : .secondary))
+                miniBenchCell(L10n.tr("BATTERY"), value: String(format: "%+.1f W", batW), tint: batW > 0.5 ? .green : (batW < -0.5 ? .orange : .secondary))
             }
             .padding(.vertical, isCompact ? 5 : 6)
             .background(Color(nsColor: .controlBackgroundColor))
@@ -455,11 +455,11 @@ struct MenuBarPopoverView: View {
         return ScrollView(.vertical, showsIndicators: true) {
             VStack(alignment: .leading, spacing: 11) {
                 HStack {
-                    Text("CUSTOMIZE MENU BAR & POPOVER")
+                    Text(L10n.tr("CUSTOMIZE MENU BAR & POPOVER"))
                         .font(.system(size: 10, weight: .semibold, design: .monospaced))
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Full Settings…") {
+                    Button(L10n.tr("Full Settings…")) {
                         isCustomizing = false
                         openSettings()
                         NSApp.activate(ignoringOtherApps: true)
@@ -469,15 +469,15 @@ struct MenuBarPopoverView: View {
 
                 // Quick Menu Bar Presets
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Menu Bar Style Presets")
+                    Text(L10n.tr("Menu Bar Style Presets"))
                         .font(.caption.weight(.medium))
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 90), spacing: 5)], spacing: 5) {
-                        presetChip("Standard", .standard)
-                        presetChip("Stacked", .compactStacked)
-                        presetChip("Live Graph", .benchOscilloscope)
-                        presetChip("Radial Dial", .radialDial)
-                        presetChip("Detailed", .proBench)
-                        presetChip("Pill Only", .minimalGauge)
+                        presetChip(L10n.tr("Standard"), .standard)
+                        presetChip(L10n.tr("Stacked"), .compactStacked)
+                        presetChip(L10n.tr("Live Graph"), .benchOscilloscope)
+                        presetChip(L10n.tr("Radial Dial"), .radialDial)
+                        presetChip(L10n.tr("Detailed"), .proBench)
+                        presetChip(L10n.tr("Pill Only"), .minimalGauge)
                     }
                 }
 
@@ -485,15 +485,15 @@ struct MenuBarPopoverView: View {
 
                 // Popover Layout & Hero Options
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Popover Layout & Header")
+                    Text(L10n.tr("Popover Layout & Header"))
                         .font(.caption.weight(.medium))
 
                     HStack {
-                        Text("Width")
+                        Text(L10n.tr("Width"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Picker("Width", selection: Binding(
+                        Picker(L10n.tr("Width"), selection: Binding(
                             get: { pop.width },
                             set: { v in updateConfig { $0.popover.width = v } }
                         )) {
@@ -507,16 +507,16 @@ struct MenuBarPopoverView: View {
                     }
 
                     HStack {
-                        Text("Density")
+                        Text(L10n.tr("Density"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Spacer()
-                        Picker("Density", selection: Binding(
+                        Picker(L10n.tr("Density"), selection: Binding(
                             get: { pop.density },
                             set: { v in updateConfig { $0.popover.density = v } }
                         )) {
-                            Text("Compact").tag(PopoverDensity.compact)
-                            Text("Comfortable").tag(PopoverDensity.comfortable)
+                            Text(L10n.tr("Compact")).tag(PopoverDensity.compact)
+                            Text(L10n.tr("Comfortable")).tag(PopoverDensity.comfortable)
                         }
                         .labelsHidden()
                         .pickerStyle(.segmented)
@@ -524,15 +524,15 @@ struct MenuBarPopoverView: View {
                     }
 
                     HStack(spacing: 12) {
-                        Toggle("SoC Ring", isOn: Binding(
+                        Toggle(L10n.tr("SoC Ring"), isOn: Binding(
                             get: { pop.showHeroRing },
                             set: { v in updateConfig { $0.popover.showHeroRing = v } }
                         ))
-                        Toggle("Grade Badge", isOn: Binding(
+                        Toggle(L10n.tr("Grade Badge"), isOn: Binding(
                             get: { pop.showHeroGradeBadge },
                             set: { v in updateConfig { $0.popover.showHeroGradeBadge = v } }
                         ))
-                        Toggle("Compact Hero", isOn: Binding(
+                        Toggle(L10n.tr("Compact Hero"), isOn: Binding(
                             get: { pop.compactHeroHeader },
                             set: { v in updateConfig { $0.popover.compactHeroHeader = v } }
                         ))
@@ -545,7 +545,7 @@ struct MenuBarPopoverView: View {
 
                 // Toggle & Reorder Popover Sections
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("Popover Sections & Order")
+                    Text(L10n.tr("Popover Sections & Order"))
                         .font(.caption.weight(.medium))
 
                     ForEach(Array(ordered.enumerated()), id: \.element) { idx, sec in
@@ -633,12 +633,12 @@ struct MenuBarPopoverView: View {
 
     private func formattedTimeRemaining(snap: ChargerSnapshot, policy: SystemPowerPolicy) -> String {
         if snap.isExternalConnected {
-            if snap.battery.socMacOS >= 100 { return "Full" }
+            if snap.battery.socMacOS >= 100 { return L10n.tr("Full") }
             if let mins = snap.battery.avgTimeToFullMin ?? monitor.intelligence.eta.minutesTo100 {
-                return mins == 0 ? "Full" : String(format: "%dh %02dm", mins / 60, mins % 60)
+                return mins == 0 ? L10n.tr("Full") : String(format: "%dh %02dm", mins / 60, mins % 60)
             }
-            if snap.liveBatteryWatts < -0.5 { return "Draining on AC" }
-            return "Holding"
+            if snap.liveBatteryWatts < -0.5 { return L10n.tr("Draining on AC") }
+            return L10n.tr("Holding")
         } else {
             if let mins = snap.battery.timeRemainingMin, mins > 0, mins < 6000 {
                 return String(format: "%dh %02dm", mins / 60, mins % 60)
@@ -646,7 +646,7 @@ struct MenuBarPopoverView: View {
             if let txt = policy.pmsetTimeRemainingText, !txt.isEmpty {
                 return txt
             }
-            return "Calculating…"
+            return L10n.tr("Calculating…")
         }
     }
 }

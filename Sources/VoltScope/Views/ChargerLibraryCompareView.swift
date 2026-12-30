@@ -24,10 +24,10 @@ struct ChargerLibraryCompareView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 10) {
-                Picker("Library Section", selection: $subTab) {
-                    Text("Saved Chargers (\(monitor.savedProfiles.count))").tag(0)
-                    Text("Side-by-Side Compare").tag(1)
-                    Text("Session Benchmarks (\(monitor.savedSessions.count))").tag(2)
+                Picker(L10n.tr("Library Section"), selection: $subTab) {
+                    Text(L10n.tr("Saved Chargers (%d)", monitor.savedProfiles.count)).tag(0)
+                    Text(L10n.tr("Side-by-Side Compare")).tag(1)
+                    Text(L10n.tr("Session Benchmarks (%d)", monitor.savedSessions.count)).tag(2)
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
@@ -36,7 +36,7 @@ struct ChargerLibraryCompareView: View {
                 Spacer()
 
                 if subTab == 0 {
-                    TextField("Search chargers…", text: $searchText)
+                    TextField(L10n.tr("Search chargers…"), text: $searchText)
                         .textFieldStyle(.roundedBorder)
                         .frame(width: 190)
                 }
@@ -54,16 +54,16 @@ struct ChargerLibraryCompareView: View {
         }
         .sheet(item: $renamingProfile) { profile in
             VStack(alignment: .leading, spacing: 12) {
-                Text("Rename Charger Profile")
+                Text(L10n.tr("Rename Charger Profile"))
                     .font(.headline)
-                TextField("Charger label", text: $renameText)
+                TextField(L10n.tr("Charger label"), text: $renameText)
                     .textFieldStyle(.roundedBorder)
                 HStack {
                     Spacer()
-                    Button("Cancel") { renamingProfile = nil }
-                    Button("Save") {
+                    Button(L10n.tr("Cancel")) { renamingProfile = nil }
+                    Button(L10n.tr("Save")) {
                         monitor.renameProfile(id: profile.id, newName: renameText)
-                        monitor.showToast("Renamed charger profile")
+                        monitor.showToast(L10n.tr("Renamed charger profile"))
                         renamingProfile = nil
                     }
                     .buttonStyle(.borderedProminent)
@@ -81,7 +81,7 @@ struct ChargerLibraryCompareView: View {
                     let singleSelected = selectedProfileIDs.count == 1
                         ? monitor.savedProfiles.first(where: { $0.id == selectedProfileIDs.first })
                         : nil
-                    Button("Rename…") {
+                    Button(L10n.tr("Rename…")) {
                         if let p = singleSelected {
                             renameText = p.customName
                             renamingProfile = p
@@ -89,22 +89,22 @@ struct ChargerLibraryCompareView: View {
                     }
                     .disabled(singleSelected == nil)
 
-                    Button("Compare Selected (\(selectedProfileIDs.count))") {
+                    Button(L10n.tr("Compare Selected (%d)", selectedProfileIDs.count)) {
                         subTab = 1
                     }
                     .disabled(selectedProfileIDs.count < 2)
 
-                    Button("Delete Selected", role: .destructive) {
+                    Button(L10n.tr("Delete Selected"), role: .destructive) {
                         for id in selectedProfileIDs {
                             monitor.deleteProfile(id: id)
                         }
                         selectedProfileIDs.removeAll()
-                        monitor.showToast("Deleted selected charger profile(s)")
+                        monitor.showToast(L10n.tr("Deleted selected charger profile(s)"))
                     }
                     .disabled(selectedProfileIDs.isEmpty)
 
                     Spacer()
-                    Text("⌘-click rows to compare side by side")
+                    Text(L10n.tr("⌘-click rows to compare side by side"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -113,38 +113,38 @@ struct ChargerLibraryCompareView: View {
 
             if monitor.savedProfiles.isEmpty {
                 ContentUnavailableView(
-                    "No Saved Chargers Yet",
+                    L10n.tr("No Saved Chargers Yet"),
                     systemImage: "powerplug",
-                    description: Text("Chargers are automatically fingerprinted and saved whenever you plug them in.")
+                    description: Text(L10n.tr("Chargers are automatically fingerprinted and saved whenever you plug them in."))
                 )
             } else {
                 Table(filteredProfiles, selection: $selectedProfileIDs) {
-                    TableColumn("Name", value: \.customName)
+                    TableColumn(L10n.tr("Name"), value: \.customName)
                         .width(min: 145, ideal: 200)
-                    TableColumn("Make / Model") { p in
+                    TableColumn(L10n.tr("Make / Model")) { p in
                         let parts = [p.manufacturer, p.model, p.fwVersion.map { "FW \($0)" }].compactMap { $0 }
                         Text(parts.isEmpty ? "—" : parts.joined(separator: " · "))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     .width(min: 120, ideal: 175)
-                    TableColumn("Power") { p in
+                    TableColumn(L10n.tr("Power")) { p in
                         Text("\(p.watts) W").font(.system(.body, design: .monospaced)).monospacedDigit()
                     }
                     .width(70)
-                    TableColumn("Grade / Score") { p in
+                    TableColumn(L10n.tr("Grade / Score")) { p in
                         Text("\(p.lastGrade.rawValue) (\(p.lastScore))")
                             .font(.system(.body, design: .monospaced).weight(.semibold))
                             .monospacedDigit()
                     }
                     .width(95)
-                    TableColumn("PDOs / Features") { p in
+                    TableColumn(L10n.tr("PDOs / Features")) { p in
                         let feats = [p.hasEPR ? "EPR" : nil, p.hasProgrammablePDO ? "PPS/AVS" : nil].compactMap { $0 }.joined(separator: ", ")
                         Text("\(p.pdoCount) PDOs" + (feats.isEmpty ? "" : " · \(feats)"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
-                    TableColumn("Stress Test") { p in
+                    TableColumn(L10n.tr("Stress Test")) { p in
                         if let sv = p.lastStressVerdict {
                             StatusBadge(text: sv.passed ? "PASS (\(String(format: "%.1f%%", sv.voltageDroopPercent)))" : "WARN", color: sv.passed ? .green : .orange)
                         } else {
@@ -152,7 +152,7 @@ struct ChargerLibraryCompareView: View {
                         }
                     }
                     .width(120)
-                    TableColumn("Last Seen") { p in
+                    TableColumn(L10n.tr("Last Seen")) { p in
                         Text(p.lastSeen.formatted(date: .abbreviated, time: .shortened))
                             .font(.system(.caption, design: .monospaced))
                             .foregroundStyle(.secondary)
@@ -191,13 +191,13 @@ struct ChargerLibraryCompareView: View {
         return ScrollView {
             if items.count < 2 {
                 ContentUnavailableView(
-                    "Connect at Least 2 Chargers to Compare",
+                    L10n.tr("Connect at Least 2 Chargers to Compare"),
                     systemImage: "square.split.2x1",
-                    description: Text("Select 2–4 rows in Saved Chargers (⌘-click) or plug in additional chargers to compare them side by side.")
+                    description: Text(L10n.tr("Select 2–4 rows in Saved Chargers (⌘-click) or plug in additional chargers to compare them side by side."))
                 )
                 .padding(.top, 40)
             } else {
-                InstrumentSection("Side-by-Side Comparison (\(items.count) Chargers)") {
+                InstrumentSection(L10n.tr("Side-by-Side Comparison (%d Chargers)", items.count)) {
                     Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
                         GridRow {
                             Text("Metric").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
@@ -320,31 +320,31 @@ struct ChargerLibraryCompareView: View {
 
             if monitor.savedSessions.isEmpty {
                 ContentUnavailableView(
-                    "No Completed Charging Sessions",
+                    L10n.tr("No Completed Charging Sessions"),
                     systemImage: "chart.bar.xaxis",
-                    description: Text("Sessions lasting 60+ seconds are automatically logged when you unplug, tracking Wh delivered, waste heat, and peak battery temperature.")
+                    description: Text(L10n.tr("Sessions lasting 60+ seconds are automatically logged when you unplug, tracking Wh delivered, waste heat, and peak battery temperature."))
                 )
             } else {
                 Table(monitor.savedSessions, selection: $selectedSessionIDs) {
-                    TableColumn("Charger", value: \.chargerName)
+                    TableColumn(L10n.tr("Charger"), value: \.chargerName)
                     TableColumn("SoC Δ") { s in
                         Text("\(s.startSoc)% → \(s.endSoc)%").font(.system(.body, design: .monospaced)).monospacedDigit()
                     }
                     .width(95)
-                    TableColumn("Duration") { s in
-                        Text(String(format: "%.0f min", s.durationMinutes)).font(.system(.body, design: .monospaced)).monospacedDigit()
+                    TableColumn(L10n.tr("Duration")) { s in
+                        Text(L10n.tr("%.0f min", s.durationMinutes)).font(.system(.body, design: .monospaced)).monospacedDigit()
                     }
                     .width(80)
-                    TableColumn("Peak W") { s in
+                    TableColumn(L10n.tr("Peak W")) { s in
                         Text(String(format: "%.1f W", s.peakInputWatts)).font(.system(.body, design: .monospaced)).monospacedDigit()
                     }
                     .width(75)
-                    TableColumn("Wall / Stored / Heat") { s in
+                    TableColumn(L10n.tr("Wall / Stored / Heat")) { s in
                         Text(String(format: "%.1f / %.1f / %.1f Wh", s.wallInputWh, s.batteryStoredWh, s.wasteHeatWh))
                             .font(.system(.caption, design: .monospaced))
                             .monospacedDigit()
                     }
-                    TableColumn("Peak Temp") { s in
+                    TableColumn(L10n.tr("Peak Temp")) { s in
                         Text(s.peakBatteryTempC.map { String(format: "%.1f °C", $0) } ?? "—")
                             .font(.system(.caption, design: .monospaced))
                             .monospacedDigit()

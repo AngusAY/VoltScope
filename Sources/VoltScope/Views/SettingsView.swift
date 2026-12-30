@@ -21,6 +21,8 @@ struct SettingsView: View {
     @AppStorage("heatProtectionEnabled") private var heatProtectionEnabled: Bool = false
     @AppStorage("heatProtectionTempC") private var heatProtectionTempC: Int = 40
 
+    @State private var languageManager = LanguageManager.shared
+    @State private var selectedTab: Int = 0
     @State private var editingBatteryProfile: Bool = false
     @State private var launchAtLogin: Bool = AlertAndLaunchManager.shared.isLaunchAtLoginEnabled
     @State private var smcProbeOutput: String?
@@ -48,21 +50,27 @@ struct SettingsView: View {
     }
 
     var body: some View {
-        TabView {
+        let _ = languageManager.revision
+        TabView(selection: $selectedTab) {
             menuBarTab
-                .tabItem { Label("Menu Bar", systemImage: "menubar.rectangle") }
+                .tabItem { Label(L10n.tr("Menu Bar"), systemImage: "menubar.rectangle") }
+                .tag(0)
 
             popoverTab
-                .tabItem { Label("Popover", systemImage: "rectangle.grid.1x2") }
+                .tabItem { Label(L10n.tr("Popover"), systemImage: "rectangle.grid.1x2") }
+                .tag(1)
 
             generalTab
-                .tabItem { Label("General", systemImage: "gearshape") }
+                .tabItem { Label(L10n.tr("General"), systemImage: "gearshape") }
+                .tag(2)
 
             chargeLimiterTab
-                .tabItem { Label("Charge Limiter", systemImage: "bolt.shield") }
+                .tabItem { Label(L10n.tr("Charge Limiter"), systemImage: "bolt.shield") }
+                .tag(3)
 
             aboutTab
-                .tabItem { Label("About", systemImage: "info.circle") }
+                .tabItem { Label(L10n.tr("About"), systemImage: "info.circle") }
+                .tag(4)
         }
         .frame(width: 650, height: 650)
         .onAppear {
@@ -87,9 +95,9 @@ struct SettingsView: View {
         }
 
         return Form {
-            Section("Live Menu Bar Preview & Presets") {
+            Section(L10n.tr("Live Menu Bar Preview & Presets")) {
                 HStack(spacing: 12) {
-                    Text(cfg.separateBatteryProfile ? (editingBatteryProfile ? "Battery Preview" : "AC Preview") : "Live Preview")
+                    Text(cfg.separateBatteryProfile ? (editingBatteryProfile ? L10n.tr("Battery Preview") : L10n.tr("AC Preview")) : L10n.tr("Live Preview"))
                         .foregroundStyle(.secondary)
                     Spacer()
                     HStack(spacing: 6) {
@@ -116,19 +124,19 @@ struct SettingsView: View {
                 }
 
                 HStack(spacing: 6) {
-                    Text("Presets:")
+                    Text(L10n.tr("Presets:"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                    Button("Standard") { applyPreset(.standard) }
-                    Button("Stacked") { applyPreset(.compactStacked) }
-                    Button("Live Graph") { applyPreset(.benchOscilloscope) }
-                    Button("Radial Dial") { applyPreset(.radialDial) }
-                    Button("Detailed") { applyPreset(.proBench) }
-                    Button("Pill Only") { applyPreset(.minimalGauge) }
+                    Button(L10n.tr("Standard")) { applyPreset(.standard) }
+                    Button(L10n.tr("Stacked")) { applyPreset(.compactStacked) }
+                    Button(L10n.tr("Live Graph")) { applyPreset(.benchOscilloscope) }
+                    Button(L10n.tr("Radial Dial")) { applyPreset(.radialDial) }
+                    Button(L10n.tr("Detailed")) { applyPreset(.proBench) }
+                    Button(L10n.tr("Pill Only")) { applyPreset(.minimalGauge) }
                 }
                 .controlSize(.small)
 
-                Toggle("Use Separate Layout on AC Power vs On Battery", isOn: Binding(
+                Toggle(L10n.tr("Use Separate Layout on AC Power vs On Battery"), isOn: Binding(
                     get: { cfg.separateBatteryProfile },
                     set: { enabled in
                         updateMenuBar { $0.separateBatteryProfile = enabled }
@@ -137,16 +145,16 @@ struct SettingsView: View {
                 ))
 
                 if cfg.separateBatteryProfile {
-                    Picker("Editing Profile", selection: $editingBatteryProfile) {
-                        Text("On AC Power").tag(false)
-                        Text("On Battery").tag(true)
+                    Picker(L10n.tr("Editing Profile"), selection: $editingBatteryProfile) {
+                        Text(L10n.tr("On AC Power")).tag(false)
+                        Text(L10n.tr("On Battery")).tag(true)
                     }
                     .pickerStyle(.segmented)
                 }
             }
 
-            Section("Visual Gauge & Typography") {
-                Picker("Icon Style", selection: Binding(
+            Section(L10n.tr("Visual Gauge & Typography")) {
+                Picker(L10n.tr("Icon Style"), selection: Binding(
                     get: { profile.iconStyle },
                     set: { val in updateActiveProfile { $0.iconStyle = val } }
                 )) {
@@ -156,7 +164,7 @@ struct SettingsView: View {
                 }
 
                 if profile.iconStyle != .none {
-                    Picker("Icon Placement", selection: Binding(
+                    Picker(L10n.tr("Icon Placement"), selection: Binding(
                         get: { profile.iconPosition },
                         set: { val in updateActiveProfile { $0.iconPosition = val } }
                     )) {
@@ -166,7 +174,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Picker("Text Layout", selection: Binding(
+                Picker(L10n.tr("Text Layout"), selection: Binding(
                     get: { profile.layoutStyle },
                     set: { val in updateActiveProfile { $0.layoutStyle = val } }
                 )) {
@@ -175,7 +183,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Picker("Power Readout Mode", selection: Binding(
+                Picker(L10n.tr("Power Readout Mode"), selection: Binding(
                     get: { profile.powerMode },
                     set: { val in updateActiveProfile { $0.powerMode = val } }
                 )) {
@@ -184,15 +192,15 @@ struct SettingsView: View {
                     }
                 }
 
-                Picker("Wattage Precision", selection: Binding(
+                Picker(L10n.tr("Wattage Precision"), selection: Binding(
                     get: { profile.wattsDecimals },
                     set: { val in updateActiveProfile { $0.wattsDecimals = val } }
                 )) {
-                    Text("Whole Watts (e.g. 59W)").tag(0)
-                    Text("One Decimal (e.g. 58.7W)").tag(1)
+                    Text(L10n.tr("Whole Watts (e.g. 59W)")).tag(0)
+                    Text(L10n.tr("One Decimal (e.g. 58.7W)")).tag(1)
                 }
 
-                Picker("Separator", selection: Binding(
+                Picker(L10n.tr("Separator"), selection: Binding(
                     get: { profile.separator },
                     set: { val in updateActiveProfile { $0.separator = val } }
                 )) {
@@ -202,7 +210,7 @@ struct SettingsView: View {
                 }
 
                 HStack {
-                    Picker("Font Size", selection: Binding(
+                    Picker(L10n.tr("Font Size"), selection: Binding(
                         get: { profile.fontSize },
                         set: { val in updateActiveProfile { $0.fontSize = val } }
                     )) {
@@ -210,7 +218,7 @@ struct SettingsView: View {
                             Text(sz.label).tag(sz)
                         }
                     }
-                    Picker("Weight", selection: Binding(
+                    Picker(L10n.tr("Weight"), selection: Binding(
                         get: { profile.fontWeight },
                         set: { val in updateActiveProfile { $0.fontWeight = val } }
                     )) {
@@ -220,7 +228,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Picker("Color Mode", selection: Binding(
+                Picker(L10n.tr("Color Mode"), selection: Binding(
                     get: { profile.colorMode },
                     set: { val in updateActiveProfile { $0.colorMode = val } }
                 )) {
@@ -229,13 +237,13 @@ struct SettingsView: View {
                     }
                 }
 
-                Toggle("Monospaced Digits", isOn: Binding(
+                Toggle(L10n.tr("Monospaced Digits"), isOn: Binding(
                     get: { profile.monospacedFont },
                     set: { val in updateActiveProfile { $0.monospacedFont = val } }
                 ))
             }
 
-            Section("Displayed Metrics & Order") {
+            Section(L10n.tr("Displayed Metrics & Order")) {
                 if !profile.enabledMetrics.isEmpty {
                     ForEach(Array(profile.enabledMetrics.enumerated()), id: \.element) { idx, metric in
                         HStack(spacing: 8) {
@@ -293,8 +301,8 @@ struct SettingsView: View {
         let ordered = PopoverConfig.normalizedOrder(pop.sectionOrder)
 
         return Form {
-            Section("Popover Geometry & Density") {
-                Picker("Popover Width", selection: Binding(
+            Section(L10n.tr("Popover Geometry & Density")) {
+                Picker(L10n.tr("Popover Width"), selection: Binding(
                     get: { pop.width },
                     set: { val in updateMenuBar { $0.popover.width = val } }
                 )) {
@@ -303,7 +311,7 @@ struct SettingsView: View {
                     }
                 }
 
-                Picker("Spacing Density", selection: Binding(
+                Picker(L10n.tr("Spacing Density"), selection: Binding(
                     get: { pop.density },
                     set: { val in updateMenuBar { $0.popover.density = val } }
                 )) {
@@ -312,29 +320,29 @@ struct SettingsView: View {
                     }
                 }
 
-                Picker("Max Scroll Height", selection: Binding(
+                Picker(L10n.tr("Max Scroll Height"), selection: Binding(
                     get: { pop.maxBodyHeight },
                     set: { val in updateMenuBar { $0.popover.maxBodyHeight = val } }
                 )) {
-                    Text("Short (340 pt)").tag(340)
-                    Text("Standard (460 pt)").tag(460)
-                    Text("Tall (580 pt)").tag(580)
+                    Text(L10n.tr("Short (340 pt)")).tag(340)
+                    Text(L10n.tr("Standard (460 pt)")).tag(460)
+                    Text(L10n.tr("Tall (580 pt)")).tag(580)
                 }
 
                 Stepper(value: Binding(
                     get: { pop.topProcessCount },
                     set: { val in updateMenuBar { $0.popover.topProcessCount = val } }
                 ), in: 2...8) {
-                    LabeledContent("Top Processes Shown") {
-                        Text("\(pop.topProcessCount) processes")
+                    LabeledContent(L10n.tr("Top Processes Shown")) {
+                        Text(L10n.tr("%d processes", pop.topProcessCount))
                             .font(.system(.body, design: .monospaced))
                             .monospacedDigit()
                     }
                 }
             }
 
-            Section("Hero Header") {
-                Picker("Primary Hero Readout", selection: Binding(
+            Section(L10n.tr("Hero Header")) {
+                Picker(L10n.tr("Primary Hero Readout"), selection: Binding(
                     get: { pop.heroMetric },
                     set: { val in updateMenuBar { $0.popover.heroMetric = val } }
                 )) {
@@ -343,21 +351,21 @@ struct SettingsView: View {
                     }
                 }
 
-                Toggle("Show Circular Battery SoC Ring", isOn: Binding(
+                Toggle(L10n.tr("Show Circular Battery SoC Ring"), isOn: Binding(
                     get: { pop.showHeroRing },
                     set: { val in updateMenuBar { $0.popover.showHeroRing = val } }
                 ))
-                Toggle("Show Charger Grade Badge (When Plugged In)", isOn: Binding(
+                Toggle(L10n.tr("Show Charger Grade Badge (When Plugged In)"), isOn: Binding(
                     get: { pop.showHeroGradeBadge },
                     set: { val in updateMenuBar { $0.popover.showHeroGradeBadge = val } }
                 ))
-                Toggle("Compact Single-Row Hero Header", isOn: Binding(
+                Toggle(L10n.tr("Compact Single-Row Hero Header"), isOn: Binding(
                     get: { pop.compactHeroHeader },
                     set: { val in updateMenuBar { $0.popover.compactHeroHeader = val } }
                 ))
             }
 
-            Section("Visible Sections & Display Order") {
+            Section(L10n.tr("Visible Sections & Display Order")) {
                 ForEach(Array(ordered.enumerated()), id: \.element) { idx, section in
                     HStack(spacing: 8) {
                         Toggle(section.label, isOn: Binding(
@@ -396,11 +404,11 @@ struct SettingsView: View {
                 }
 
                 HStack {
-                    Text("Tip: You can also customize popover sections directly via the slider icon in the popover footer.")
+                    Text(L10n.tr("Tip: You can also customize popover sections directly via the slider icon in the popover footer."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Reset Defaults") {
+                    Button(L10n.tr("Reset Defaults")) {
                         updateMenuBar { $0.popover = PopoverConfig() }
                     }
                     .controlSize(.small)
@@ -420,17 +428,28 @@ struct SettingsView: View {
 
     private var generalTab: some View {
         Form {
-            Section("Polling & Startup") {
-                Picker("Telemetry Polling Interval", selection: Binding(
+            Section(L10n.tr("Language")) {
+                Picker(L10n.tr("Display Language"), selection: $languageManager.selectedLanguage) {
+                    ForEach(AppLanguage.allCases) { lang in
+                        Text(lang.nativeDisplayName).tag(lang)
+                    }
+                }
+                Text(L10n.tr("Switches immediately without restarting VoltScope. Choose System Default to follow macOS Language & Region."))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            Section(L10n.tr("Polling & Startup")) {
+                Picker(L10n.tr("Telemetry Polling Interval"), selection: Binding(
                     get: { monitor.pollingIntervalSeconds },
                     set: { monitor.pollingIntervalSeconds = $0 }
                 )) {
-                    Text("1.0 second (Fast)").tag(1.0)
-                    Text("2.0 seconds (Balanced)").tag(2.0)
-                    Text("5.0 seconds (Low Overhead)").tag(5.0)
+                    Text(L10n.tr("1.0 second (Fast)")).tag(1.0)
+                    Text(L10n.tr("2.0 seconds (Balanced)")).tag(2.0)
+                    Text(L10n.tr("5.0 seconds (Low Overhead)")).tag(5.0)
                 }
 
-                Toggle("Launch VoltScope at Login", isOn: $launchAtLogin)
+                Toggle(L10n.tr("Launch VoltScope at Login"), isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, newValue in
                         launchError = AlertAndLaunchManager.shared.setLaunchAtLogin(newValue)
                     }
@@ -439,23 +458,23 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Software Updates") {
-                LabeledContent("Installed Version") {
+            Section(L10n.tr("Software Updates")) {
+                LabeledContent(L10n.tr("Installed Version")) {
                     Text("v\(updateService.currentVersion.description)")
                         .font(.system(.body, design: .monospaced))
                 }
 
-                Toggle("Automatically Check for Updates Daily", isOn: $updateService.autoCheckEnabled)
+                Toggle(L10n.tr("Automatically Check for Updates Daily"), isOn: $updateService.autoCheckEnabled)
                     .disabled(!updateService.isSparkleAvailable)
 
                 HStack(spacing: 10) {
-                    Button("Check for Updates…") {
+                    Button(L10n.tr("Check for Updates…")) {
                         updateService.checkForUpdates()
                     }
                     .disabled(!updateService.canCheckForUpdates)
 
                     if !updateService.isSparkleAvailable {
-                        Text("Sparkle active in packaged .app builds")
+                        Text(L10n.tr("Sparkle active in packaged .app builds"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -463,28 +482,28 @@ struct SettingsView: View {
                 }
 
                 if let checked = updateService.lastCheckedAt {
-                    Text("Last checked: \(checked.formatted(date: .abbreviated, time: .shortened))")
+                    Text(L10n.tr("Last checked: %@", checked.formatted(date: .abbreviated, time: .shortened)))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
 
-                Text("Signed in-app updates via Sparkle (EdDSA-verified). Checks only contact GitHub Releases when triggered or enabled.")
+                Text(L10n.tr("Signed in-app updates via Sparkle (EdDSA-verified). Checks only contact GitHub Releases when triggered or enabled."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
 
-            Section("Mac Power Target & Scoring Calibration") {
-                LabeledContent("Detected Mac Profile") {
+            Section(L10n.tr("Mac Power Target & Scoring Calibration")) {
+                LabeledContent(L10n.tr("Detected Mac Profile")) {
                     Text("\(monitor.snapshot.macProfile.displayName) (\(monitor.snapshot.macProfile.modelIdentifier))")
                         .font(.system(.body, design: .monospaced))
                 }
-                Toggle("Override Fast-Charge Target Wattage", isOn: $useCustomTargetWatts)
+                Toggle(L10n.tr("Override Fast-Charge Target Wattage"), isOn: $useCustomTargetWatts)
                     .onChange(of: useCustomTargetWatts) { _, enabled in
                         monitor.customTargetWatts = enabled ? customTargetWattsValue : nil
                     }
                 if useCustomTargetWatts {
                     Stepper(value: $customTargetWattsValue, in: 20...240, step: 5) {
-                        LabeledContent("Custom Target Wattage") {
+                        LabeledContent(L10n.tr("Custom Target Wattage")) {
                             Text("\(customTargetWattsValue) W")
                                 .font(.system(.body, design: .monospaced))
                                 .monospacedDigit()
@@ -496,38 +515,38 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Alerts, Energy Cost & Privacy") {
-                Toggle("Notify at 80% Charge (Read-Only Reminder)", isOn: $enable80Reminder)
-                Toggle("Notify at 20% Low Battery", isOn: $enable20Reminder)
-                Toggle("Notify if Charger Power Drops Below Threshold", isOn: $enablePowerDropAlert)
+            Section(L10n.tr("Alerts, Energy Cost & Privacy")) {
+                Toggle(L10n.tr("Notify at 80% Charge (Read-Only Reminder)"), isOn: $enable80Reminder)
+                Toggle(L10n.tr("Notify at 20% Low Battery"), isOn: $enable20Reminder)
+                Toggle(L10n.tr("Notify if Charger Power Drops Below Threshold"), isOn: $enablePowerDropAlert)
                 if enablePowerDropAlert {
                     Stepper(value: $powerDropThresholdWatts, in: 10...140, step: 5) {
-                        LabeledContent("Power Drop Threshold") {
+                        LabeledContent(L10n.tr("Power Drop Threshold")) {
                             Text("\(powerDropThresholdWatts) W")
                                 .font(.system(.body, design: .monospaced))
                                 .monospacedDigit()
                         }
                     }
                 }
-                Toggle("Notify if Battery Temperature Exceeds Threshold", isOn: $enableTempAlert)
+                Toggle(L10n.tr("Notify if Battery Temperature Exceeds Threshold"), isOn: $enableTempAlert)
                 if enableTempAlert {
                     Stepper(value: $tempAlertThresholdC, in: 34...50, step: 1) {
-                        LabeledContent("High Temperature Threshold") {
+                        LabeledContent(L10n.tr("High Temperature Threshold")) {
                             Text("\(tempAlertThresholdC) °C")
                                 .font(.system(.body, design: .monospaced))
                                 .monospacedDigit()
                         }
                     }
                 }
-                Toggle("Redact Serial Numbers & UUIDs on Export", isOn: Binding(
+                Toggle(L10n.tr("Redact Serial Numbers & UUIDs on Export"), isOn: Binding(
                     get: { monitor.redactSerialsOnExport },
                     set: { monitor.redactSerialsOnExport = $0 }
                 ))
 
                 HStack {
-                    Text("Electricity Rate")
+                    Text(L10n.tr("Electricity Rate"))
                     Spacer()
-                    Picker("Currency", selection: Binding(
+                    Picker(L10n.tr("Currency"), selection: Binding(
                         get: { monitor.currencySymbol },
                         set: { monitor.currencySymbol = $0 }
                     )) {
@@ -559,32 +578,32 @@ struct SettingsView: View {
 
     private var chargeLimiterTab: some View {
         Form {
-            Section("Active Hardware Charge Limiter (Opt-In · AppleSMC)") {
-                Toggle("Enable Active Charge Limiter Controls", isOn: $optInLimiter)
+            Section(L10n.tr("Active Hardware Charge Limiter (Opt-In · AppleSMC)")) {
+                Toggle(L10n.tr("Enable Active Charge Limiter Controls"), isOn: $optInLimiter)
                     .onChange(of: optInLimiter) { _, enabled in
                         monitor.chargeLimiter.isOptInEnabled = enabled
                         if !enabled {
                             monitor.chargeLimiter.mode = .off
                         }
                     }
-                Toggle("Restore Normal SMC Charging on Quit", isOn: $restoreOnQuit)
+                Toggle(L10n.tr("Restore Normal SMC Charging on Quit"), isOn: $restoreOnQuit)
                     .onChange(of: restoreOnQuit) { _, val in
                         monitor.chargeLimiter.restoreNormalOnQuit = val
                     }
                     .disabled(!optInLimiter)
 
-                LabeledContent("Privileged Background Daemon") {
+                LabeledContent(L10n.tr("Privileged Background Daemon")) {
                     HStack(spacing: 8) {
                         Text(monitor.chargeLimiter.daemonStatusText)
                             .font(.caption)
                             .foregroundStyle(monitor.chargeLimiter.isDaemonEnabled ? .green : .secondary)
                         if monitor.chargeLimiter.isDaemonEnabled {
-                            Button("Remove Helper") {
+                            Button(L10n.tr("Remove Helper")) {
                                 daemonError = monitor.chargeLimiter.setDaemonInstalled(false)
                             }
                             .controlSize(.small)
                         } else {
-                            Button("Enable Background Helper") {
+                            Button(L10n.tr("Enable Background Helper")) {
                                 daemonError = monitor.chargeLimiter.setDaemonInstalled(true)
                             }
                             .controlSize(.small)
@@ -597,7 +616,7 @@ struct SettingsView: View {
                 }
 
                 HStack {
-                    Toggle("Heat Protection (Pause Charging When Hot)", isOn: $heatProtectionEnabled)
+                    Toggle(L10n.tr("Heat Protection (Pause Charging When Hot)"), isOn: $heatProtectionEnabled)
                         .onChange(of: heatProtectionEnabled) { _, val in
                             monitor.chargeLimiter.heatProtection.enabled = val
                         }
@@ -605,14 +624,14 @@ struct SettingsView: View {
                     HelpPopoverButton(term: .heatProtection)
                 }
                 if !optInLimiter {
-                    Text("Enable Active Charge Limiter Controls above to use Heat Protection, MagSafe LED, and SMC daemon controls.")
+                    Text(L10n.tr("Enable Active Charge Limiter Controls above to use Heat Protection, MagSafe LED, and SMC daemon controls."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
                 if heatProtectionEnabled && optInLimiter {
                     Stepper(value: $heatProtectionTempC, in: 35...46, step: 1) {
-                        LabeledContent("Pause Threshold") {
-                            Text("\(heatProtectionTempC) °C (resumes ≤ \(heatProtectionTempC - 4) °C)")
+                        LabeledContent(L10n.tr("Pause Threshold")) {
+                            Text(L10n.tr("%d °C (resumes ≤ %d °C)", heatProtectionTempC, heatProtectionTempC - 4))
                                 .font(.system(.body, design: .monospaced))
                                 .monospacedDigit()
                         }
@@ -624,7 +643,7 @@ struct SettingsView: View {
                 }
 
                 if optInLimiter && monitor.snapshot.smcSensors.aclcRaw != nil {
-                    Picker("MagSafe 3 LED Mode (ACLC)", selection: Binding(
+                    Picker(L10n.tr("MagSafe 3 LED Mode (ACLC)"), selection: Binding(
                         get: { monitor.chargeLimiter.magSafeLEDMode },
                         set: { newLED in
                             Task {
@@ -633,22 +652,22 @@ struct SettingsView: View {
                             }
                         }
                     )) {
-                        Text("System Auto (0x01)").tag(AppleSMCClient.MagSafeLEDMode.auto)
-                        Text("Force Green (0x03)").tag(AppleSMCClient.MagSafeLEDMode.green)
-                        Text("Force Amber (0x04)").tag(AppleSMCClient.MagSafeLEDMode.amber)
-                        Text("Off (0x00)").tag(AppleSMCClient.MagSafeLEDMode.off)
+                        Text(L10n.tr("System Auto (0x01)")).tag(AppleSMCClient.MagSafeLEDMode.auto)
+                        Text(L10n.tr("Force Green (0x03)")).tag(AppleSMCClient.MagSafeLEDMode.green)
+                        Text(L10n.tr("Force Amber (0x04)")).tag(AppleSMCClient.MagSafeLEDMode.amber)
+                        Text(L10n.tr("Off (0x00)")).tag(AppleSMCClient.MagSafeLEDMode.off)
                     }
                     .disabled(monitor.chargeLimiter.isHelperBusy)
                 }
 
                 HStack(spacing: 10) {
-                    Button("Probe SMC Keys (Read-Only)") {
+                    Button(L10n.tr("Probe SMC Keys (Read-Only)")) {
                         Task {
                             let caps = await monitor.chargeLimiter.probeHelperAsync(privileged: false)
                             smcProbeOutput = caps.summary
                         }
                     }
-                    Button("Probe SMC Keys (Root)") {
+                    Button(L10n.tr("Probe SMC Keys (Root)")) {
                         Task {
                             let caps = await monitor.chargeLimiter.probeHelperAsync(privileged: true)
                             smcProbeOutput = caps.summary
@@ -658,7 +677,7 @@ struct SettingsView: View {
                         ProgressView().controlSize(.small)
                     }
                     Spacer()
-                    Button("Emergency Reset SMC Charging") {
+                    Button(L10n.tr("Emergency Reset SMC Charging")) {
                         Task {
                             let res = await monitor.chargeLimiter.emergencyResetSMCAsync(privileged: true)
                             smcProbeOutput = res.message
@@ -716,12 +735,12 @@ struct SettingsView: View {
                                 Text("VoltScope")
                                     .font(.title2.weight(.semibold))
                                 StatusBadge(text: versionString, color: .accentColor)
-                                StatusBadge(text: "Local Only", color: .green)
+                                StatusBadge(text: L10n.tr("Local Only"), color: .green)
                             }
-                            Text("USB-PD, MagSafe 3, cable & battery bench instrument for macOS.")
+                            Text(L10n.tr("USB-PD, MagSafe 3, cable & battery bench instrument for macOS."))
                                 .font(.subheadline)
                                 .foregroundStyle(.secondary)
-                            Text("Native Swift 6 · MIT License · Zero Telemetry")
+                            Text(L10n.tr("Native Swift 6 · MIT License · Zero Telemetry"))
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                         }
@@ -731,7 +750,7 @@ struct SettingsView: View {
                     Divider()
 
                     HStack(spacing: 10) {
-                        Button("Check for Updates…") {
+                        Button(L10n.tr("Check for Updates…")) {
                             updateService.checkForUpdates()
                         }
                         .controlSize(.small)
@@ -740,7 +759,7 @@ struct SettingsView: View {
                         Spacer()
 
                         if let checked = updateService.lastCheckedAt {
-                            Text("Checked \(checked.formatted(date: .abbreviated, time: .shortened))")
+                            Text(L10n.tr("Checked %@", checked.formatted(date: .abbreviated, time: .shortened)))
                                 .font(.caption)
                                 .foregroundStyle(.tertiary)
                         }
@@ -749,69 +768,69 @@ struct SettingsView: View {
                 .padding(.vertical, 4)
             }
 
-            Section("Developer") {
+            Section(L10n.tr("Developer")) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Angus AY")
                             .fontWeight(.medium)
-                        Text("Built independently for accurate Mac charging diagnostics.")
+                        Text(L10n.tr("Built independently for accurate Mac charging diagnostics."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
                     if let siteURL = URL(string: "https://www.angusay.org") {
-                        Link("Website", destination: siteURL)
+                        Link(L10n.tr("Website"), destination: siteURL)
                             .font(.callout)
                     }
                     if let supportURL = URL(string: "https://www.angusay.org/support-me") {
-                        Link("Support", destination: supportURL)
+                        Link(L10n.tr("Support"), destination: supportURL)
                             .font(.callout)
                     }
                 }
                 .padding(.vertical, 2)
             }
 
-            Section("Links") {
+            Section(L10n.tr("Links")) {
                 LazyVGrid(
                     columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
                     spacing: 8
                 ) {
-                    aboutLinkTile(title: "Project Page", subtitle: "voltscope.angusay.org", systemImage: "globe", url: UpdateChecker.websiteURL)
-                    aboutLinkTile(title: "Source Code", subtitle: "github.com/AngusAY/VoltScope", systemImage: "chevron.left.forwardslash.chevron.right", url: UpdateChecker.repositoryURL)
-                    aboutLinkTile(title: "Releases", subtitle: "Changelog & checksums", systemImage: "shippingbox", url: releasesURL)
-                    aboutLinkTile(title: "Report Issue", subtitle: "Bugs & feature requests", systemImage: "exclamationmark.bubble", url: issuesURL)
-                    aboutLinkTile(title: "Security Policy", subtitle: "SECURITY.md", systemImage: "lock.shield", url: securityURL)
-                    aboutLinkTile(title: "MIT License", subtitle: "LICENSE", systemImage: "doc.text", url: licenseURL)
+                    aboutLinkTile(title: L10n.tr("Project Page"), subtitle: "voltscope.angusay.org", systemImage: "globe", url: UpdateChecker.websiteURL)
+                    aboutLinkTile(title: L10n.tr("Source Code"), subtitle: "github.com/AngusAY/VoltScope", systemImage: "chevron.left.forwardslash.chevron.right", url: UpdateChecker.repositoryURL)
+                    aboutLinkTile(title: L10n.tr("Releases"), subtitle: L10n.tr("Changelog & checksums"), systemImage: "shippingbox", url: releasesURL)
+                    aboutLinkTile(title: L10n.tr("Report Issue"), subtitle: L10n.tr("Bugs & feature requests"), systemImage: "exclamationmark.bubble", url: issuesURL)
+                    aboutLinkTile(title: L10n.tr("Security Policy"), subtitle: "SECURITY.md", systemImage: "lock.shield", url: securityURL)
+                    aboutLinkTile(title: L10n.tr("MIT License"), subtitle: "LICENSE", systemImage: "doc.text", url: licenseURL)
                 }
                 .padding(.vertical, 2)
             }
 
-            Section("This Mac & Diagnostics") {
-                LabeledContent("Mac Model") {
+            Section(L10n.tr("This Mac & Diagnostics")) {
+                LabeledContent(L10n.tr("Mac Model")) {
                     Text("\(monitor.snapshot.macProfile.displayName) (\(monitor.snapshot.macModel))")
                         .font(.system(.body, design: .monospaced))
                 }
-                LabeledContent("macOS & Arch") {
+                LabeledContent(L10n.tr("macOS & Arch")) {
                     Text("\(ProcessInfo.processInfo.operatingSystemVersionString) · \(archString)")
                         .font(.system(.caption, design: .monospaced))
                 }
-                LabeledContent("AppleSMC Sensors") {
+                LabeledContent(L10n.tr("AppleSMC Sensors")) {
                     StatusBadge(
-                        text: monitor.snapshot.smcSensors.available ? "Active" : "Unavailable",
+                        text: monitor.snapshot.smcSensors.available ? L10n.tr("Active") : L10n.tr("Unavailable"),
                         color: monitor.snapshot.smcSensors.available ? .green : .secondary
                     )
                 }
-                LabeledContent("Local Storage") {
-                    Text("\(monitor.savedProfiles.count) profiles · \(monitor.batteryHistory.count) history days")
+                LabeledContent(L10n.tr("Local Storage")) {
+                    Text(L10n.tr("%d profiles · %d history days", monitor.savedProfiles.count, monitor.batteryHistory.count))
                         .font(.system(.caption, design: .monospaced))
                         .monospacedDigit()
                 }
                 HStack(spacing: 8) {
-                    Text("Stored locally in Application Support.")
+                    Text(L10n.tr("Stored locally in Application Support."))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("Copy Diagnostics") {
+                    Button(L10n.tr("Copy Diagnostics")) {
                         let info = """
                         VoltScope: v\(updateService.currentVersion.description) (build \(buildNumber), \(archString))
                         Mac: \(monitor.snapshot.macProfile.displayName) (\(monitor.snapshot.macModel))
@@ -820,18 +839,18 @@ struct SettingsView: View {
                         Saved Profiles: \(monitor.savedProfiles.count)
                         """
                         AlertAndLaunchManager.shared.copyToClipboard(info)
-                        monitor.showToast("Copied diagnostics to clipboard")
+                        monitor.showToast(L10n.tr("Copied diagnostics to clipboard"))
                     }
                     .controlSize(.small)
-                    Button("Reveal Data Folder") {
+                    Button(L10n.tr("Reveal Data Folder")) {
                         NSWorkspace.shared.open(ChargerProfileStore.defaultDirectory())
                     }
                     .controlSize(.small)
                 }
             }
 
-            Section("Privacy") {
-                Text("All hardware telemetry runs locally via read-only macOS IOKit APIs with zero sudo and zero analytics. Update checks only contact api.github.com when triggered or enabled in Settings → General, and hardware charge limiting stays off until opted in under Settings → Charge Limiter.")
+            Section(L10n.tr("Privacy")) {
+                Text(L10n.tr("All hardware telemetry runs locally via read-only macOS IOKit APIs with zero sudo and zero analytics. Update checks only contact api.github.com when triggered or enabled in Settings → General, and hardware charge limiting stays off until opted in under Settings → Charge Limiter."))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

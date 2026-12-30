@@ -13,6 +13,10 @@ enum SidebarSection: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var localizedTitle: String {
+        L10n.tr(rawValue)
+    }
+
     var symbol: String {
         switch self {
         case .overview: return "gauge.with.dots.needle.67percent"
@@ -81,6 +85,7 @@ struct VoltScopeApp: App {
     @NSApplicationDelegateAdaptor(VoltScopeAppDelegate.self) private var appDelegate
     @State private var monitor = PowerTelemetryMonitor()
     @State private var updateService = UpdateService()
+    @State private var languageManager = LanguageManager.shared
     @State private var selectedSection: SidebarSection = .overview
     @State private var isMainWindowVisible: Bool = false
     @State private var isMenuBarPopoverVisible: Bool = false
@@ -95,6 +100,9 @@ struct VoltScopeApp: App {
         appDelegate.monitor = monitor
         VoltScopeIntentBridge.shared.monitor = monitor
         appDelegate.installWakeObserverIfNeeded()
+        languageManager.onLanguageChanged = { [monitor] in
+            monitor.recomputeLocalizedReports()
+        }
         if monitor.onSnapshotUpdated == nil {
             monitor.onSnapshotUpdated = { snap, intel in
                 let defaults = UserDefaults.standard
@@ -103,23 +111,23 @@ struct VoltScopeApp: App {
                 if rem80 && snap.isExternalConnected && snap.battery.socMacOS >= 80 {
                     AlertAndLaunchManager.shared.postAlertIfAllowed(
                         key: "soc80",
-                        title: "Battery Reached \(snap.battery.socMacOS)%",
-                        body: "Unplug or pause charging to reduce lithium-ion wear.",
+                        title: L10n.tr("Battery Reached %d%%", snap.battery.socMacOS),
+                        body: L10n.tr("Unplug or pause charging to reduce lithium-ion wear."),
                         cooldownSec: 1800
                     )
                 }
                 if rem20 && !snap.isExternalConnected && snap.battery.socMacOS <= 20 {
                     AlertAndLaunchManager.shared.postAlertIfAllowed(
                         key: "soc20",
-                        title: "Low Battery (\(snap.battery.socMacOS)%)",
-                        body: "Connect a charger soon to preserve battery health.",
+                        title: L10n.tr("Low Battery (%d%%)", snap.battery.socMacOS),
+                        body: L10n.tr("Connect a charger soon to preserve battery health."),
                         cooldownSec: 900
                     )
                 }
                 if intel.eta.isDrainingWhilePlugged {
                     AlertAndLaunchManager.shared.postAlertIfAllowed(
                         key: "drainingPlugged",
-                        title: "Battery Draining While Plugged In",
+                        title: L10n.tr("Battery Draining While Plugged In"),
                         body: intel.bottleneck.detail,
                         cooldownSec: 600
                     )
@@ -132,8 +140,8 @@ struct VoltScopeApp: App {
                     if ratedW > thresholdW && snap.isCharging && snap.liveInputWatts > 0.5 && snap.liveInputWatts < thresholdW {
                         AlertAndLaunchManager.shared.postAlertIfAllowed(
                             key: "powerDrop",
-                            title: "Charger Power Dropped (\(String(format: "%.0f W", snap.liveInputWatts)))",
-                            body: "DC-In fell below your \(Int(thresholdW)) W alert threshold on a \(Int(ratedW)) W adapter (multi-port sharing or loose cable).",
+                            title: L10n.tr("Charger Power Dropped (%.0f W)", snap.liveInputWatts),
+                            body: L10n.tr("DC-In fell below your %d W alert threshold on a %d W adapter (multi-port sharing or loose cable).", Int(thresholdW), Int(ratedW)),
                             cooldownSec: 600
                         )
                     }
@@ -144,8 +152,8 @@ struct VoltScopeApp: App {
                     if peakT >= tempLimit {
                         AlertAndLaunchManager.shared.postAlertIfAllowed(
                             key: "highTemp",
-                            title: String(format: "High Battery Temperature (%.1f °C)", peakT),
-                            body: "Battery temperature exceeded your \(Int(tempLimit)) °C threshold.",
+                            title: L10n.tr("High Battery Temperature (%.1f °C)", peakT),
+                            body: L10n.tr("Battery temperature exceeded your %d °C threshold.", Int(tempLimit)),
                             cooldownSec: 600
                         )
                     }
@@ -176,6 +184,8 @@ struct VoltScopeApp: App {
 
         Window("VoltScope", id: "main") {
             MainInspectorView(monitor: monitor, updateService: updateService, selectedSection: $selectedSection)
+                .id(languageManager.revision)
+                .environment(\.locale, languageManager.effectiveLocale)
                 .frame(minWidth: 980, minHeight: 660)
                 .onAppear {
                     isMainWindowVisible = true
@@ -189,36 +199,37 @@ struct VoltScopeApp: App {
         }
         .defaultSize(width: 1180, height: 800)
         .commands {
+            let _ = languageManager.revision
             CommandGroup(after: .appInfo) {
-                Button("Check for Updates…") {
+                Button(L10n.tr("Check for Updates…")) {
                     updateService.checkForUpdates()
                 }
                 .disabled(!updateService.canCheckForUpdates)
             }
 
-            CommandMenu("Navigate") {
+            CommandMenu(L10n.tr("Navigate")) {
                 ForEach(SidebarSection.allCases) { sec in
-                    Button(sec.rawValue) {
+                    Button(sec.localizedTitle) {
                         selectedSection = sec
                     }
                     .keyboardShortcut(sec.shortcutKey, modifiers: .command)
                 }
                 Divider()
-                Button("Refresh Now") {
+                Button(L10n.tr("Refresh Now")) {
                     monitor.refreshNow()
                     monitor.refreshExtendedNow()
-                    monitor.showToast("Telemetry refreshed")
+                    monitor.showToast(L10n.tr("Telemetry refreshed"))
                 }
                 .keyboardShortcut("r", modifiers: .command)
 
-                Button("Run 30s Stress Test") {
+                Button(L10n.tr("Run 30s Stress Test")) {
                     selectedSection = .telemetry
                     monitor.startStressTest(durationSeconds: 30)
                 }
                 .keyboardShortcut("t", modifiers: .command)
                 .disabled(!monitor.snapshot.isExternalConnected || monitor.isStressTesting)
 
-                Button("Copy Redacted Report") {
+                Button(L10n.tr("Copy Redacted Report")) {
                     let md = DiagnosticReportExporter.exportMarkdown(
                         snapshot: monitor.snapshot,
                         score: monitor.score,
@@ -226,7 +237,7 @@ struct VoltScopeApp: App {
                         redactSerialNumbers: monitor.redactSerialsOnExport
                     )
                     AlertAndLaunchManager.shared.copyToClipboard(md)
-                    monitor.showToast("Copied Markdown report to clipboard")
+                    monitor.showToast(L10n.tr("Copied Markdown report to clipboard"))
                 }
                 .keyboardShortcut("c", modifiers: [.command, .shift])
             }
@@ -234,6 +245,8 @@ struct VoltScopeApp: App {
 
         MenuBarExtra {
             MenuBarPopoverView(monitor: monitor)
+                .id(languageManager.revision)
+                .environment(\.locale, languageManager.effectiveLocale)
                 .onAppear {
                     isMenuBarPopoverVisible = true
                     updateForegroundVisibility()
@@ -245,11 +258,14 @@ struct VoltScopeApp: App {
                 }
         } label: {
             menuBarLabel
+                .id(languageManager.revision)
+                .environment(\.locale, languageManager.effectiveLocale)
         }
         .menuBarExtraStyle(.window)
 
         Settings {
             SettingsView(monitor: monitor, updateService: updateService)
+                .environment(\.locale, languageManager.effectiveLocale)
         }
     }
 
@@ -292,10 +308,10 @@ struct MainInspectorView: View {
                                     width: 17,
                                     height: 9.5
                                 )
-                                Text(section.rawValue)
+                                Text(section.localizedTitle)
                             }
                         } else {
-                            Label(section.rawValue, systemImage: section.symbol)
+                            Label(section.localizedTitle, systemImage: section.symbol)
                                 .symbolRenderingMode(.hierarchical)
                         }
                         Spacer(minLength: 4)
@@ -312,7 +328,7 @@ struct MainInspectorView: View {
                         Circle()
                             .fill(monitor.isHistoryPaused ? Color.orange : Color.green)
                             .frame(width: 6, height: 6)
-                        Text(monitor.isHistoryPaused ? "Capture Paused" : String(format: "Live · %.1fs", monitor.pollingIntervalSeconds))
+                        Text(monitor.isHistoryPaused ? L10n.tr("Capture Paused") : L10n.tr("Live · %.1fs", monitor.pollingIntervalSeconds))
                             .font(.system(.caption2, design: .monospaced))
                             .foregroundStyle(.secondary)
                         Spacer()
@@ -365,31 +381,31 @@ struct MainInspectorView: View {
                 }
             }
             .animation(.easeInOut(duration: 0.2), value: monitor.toastMessage)
-            .navigationTitle(selectedSection.rawValue)
+            .navigationTitle(selectedSection.localizedTitle)
             .navigationSubtitle(
                 monitor.snapshot.isExternalConnected
-                    ? "\(monitor.snapshot.adapter?.displayTitle ?? "External Power") · Grade \(monitor.score.grade.rawValue) (\(monitor.score.totalScore)/100)"
-                    : "On Battery · \(monitor.snapshot.battery.socMacOS)% SoC"
+                    ? L10n.tr("%@ · Grade %@ (%d/100)", monitor.snapshot.adapter?.displayTitle ?? L10n.tr("External Power"), monitor.score.grade.rawValue, monitor.score.totalScore)
+                    : L10n.tr("On Battery · %d%% SoC", monitor.snapshot.battery.socMacOS)
             )
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     Button {
                         monitor.refreshNow()
                         monitor.refreshExtendedNow()
-                        monitor.showToast("Telemetry refreshed")
+                        monitor.showToast(L10n.tr("Telemetry refreshed"))
                     } label: {
-                        Label("Refresh", systemImage: "arrow.clockwise")
+                        Label(L10n.tr("Refresh"), systemImage: "arrow.clockwise")
                     }
-                    .help("Refresh Now (⌘R)")
+                    .help(L10n.tr("Refresh Now (⌘R)"))
 
                     Button {
                         selectedSection = .telemetry
                         monitor.startStressTest(durationSeconds: 30)
                     } label: {
-                        Label("Stress Test", systemImage: "waveform.path.ecg")
+                        Label(L10n.tr("Stress Test"), systemImage: "waveform.path.ecg")
                     }
                     .disabled(!monitor.snapshot.isExternalConnected || monitor.isStressTesting)
-                    .help("Run 30s Load Stress Test (⌘T)")
+                    .help(L10n.tr("Run 30s Load Stress Test (⌘T)"))
 
                     Button {
                         let md = DiagnosticReportExporter.exportMarkdown(
@@ -399,19 +415,19 @@ struct MainInspectorView: View {
                             redactSerialNumbers: monitor.redactSerialsOnExport
                         )
                         AlertAndLaunchManager.shared.copyToClipboard(md)
-                        monitor.showToast("Copied Markdown report to clipboard")
+                        monitor.showToast(L10n.tr("Copied Markdown report to clipboard"))
                     } label: {
-                        Label("Copy Report", systemImage: "doc.on.clipboard")
+                        Label(L10n.tr("Copy Report"), systemImage: "doc.on.clipboard")
                     }
-                    .help("Copy Redacted Markdown Report (⇧⌘C)")
+                    .help(L10n.tr("Copy Redacted Markdown Report (⇧⌘C)"))
 
                     Button {
                         NSApp.activate(ignoringOtherApps: true)
                         openSettings()
                     } label: {
-                        Label("Settings", systemImage: "gearshape")
+                        Label(L10n.tr("Settings"), systemImage: "gearshape")
                     }
-                    .help("Open Settings (⌘,)")
+                    .help(L10n.tr("Open Settings (⌘,)"))
                 }
             }
         }

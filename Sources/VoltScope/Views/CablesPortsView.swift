@@ -39,12 +39,12 @@ struct CablesPortsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // 1. Interactive Physical MacBook Port Map (Left Edge / Right Edge)
                 InstrumentSection(
-                    "Mac Ports",
-                    trailing: "\(activePortSummary) · Click a port to inspect",
+                    L10n.tr("Mac Ports"),
+                    trailing: L10n.tr("%@ · Click a port to inspect", activePortSummary),
                     helpTerm: .orientation
                 ) {
                     if monitor.snapshot.ports.isEmpty {
-                        Text("Physical port enumeration is not reported by this Mac.")
+                        Text(L10n.tr("Physical port enumeration is not reported by this Mac."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else if supportsDualEdgeChassisMap {
@@ -56,7 +56,7 @@ struct CablesPortsView: View {
                                         Image(systemName: "arrow.left.to.line")
                                             .font(.caption2)
                                             .foregroundStyle(.secondary)
-                                        Text("LEFT CHASSIS EDGE")
+                                        Text(L10n.tr("LEFT CHASSIS EDGE"))
                                             .font(.system(.caption2, design: .monospaced).weight(.semibold))
                                             .foregroundStyle(.secondary)
                                     }
@@ -83,7 +83,7 @@ struct CablesPortsView: View {
                                     // Right Edge
                                     VStack(alignment: .leading, spacing: 6) {
                                         HStack(spacing: 5) {
-                                            Text("RIGHT CHASSIS EDGE")
+                                            Text(L10n.tr("RIGHT CHASSIS EDGE"))
                                                 .font(.system(.caption2, design: .monospaced).weight(.semibold))
                                                 .foregroundStyle(.secondary)
                                             Image(systemName: "arrow.right.to.line")
@@ -205,12 +205,12 @@ struct CablesPortsView: View {
 
                 // 3. Cable eMarker & Speed Capability Inspector (SOP / SOP')
                 InstrumentSection(
-                    "Cable eMarker, Certification & Speed Rating (SOP / SOP')",
-                    trailing: "\(monitor.extended.cableEMarkers.count) active link(s)",
+                    L10n.tr("Cable eMarker, Certification & Speed Rating (SOP / SOP')"),
+                    trailing: L10n.tr("%d active link(s)", monitor.extended.cableEMarkers.count),
                     helpTerm: .emarker
                 ) {
                     if monitor.extended.cableEMarkers.isEmpty {
-                        Text("No active USB-PD SOP/SOP' cable link detected. Plug a USB-C charger, dock, or high-speed cable into any USB-C port to inspect its eMarker chip, 3A/5A current rating, and data speed tier.")
+                        Text(L10n.tr("No active USB-PD SOP/SOP' cable link detected. Plug a USB-C charger, dock, or high-speed cable into any USB-C port to inspect its eMarker chip, 3A/5A current rating, and data speed tier."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
@@ -221,7 +221,7 @@ struct CablesPortsView: View {
                                         Text(m.portName.replacingOccurrences(of: "Port-", with: ""))
                                             .font(.subheadline.weight(.semibold))
                                         StatusBadge(
-                                            text: m.hasEMarker ? "eMarker Verified" : "No eMarker (60W / 3A Cap)",
+                                            text: m.hasEMarker ? L10n.tr("eMarker Verified") : L10n.tr("No eMarker (60W / 3A Cap)"),
                                             color: m.hasEMarker ? .green : .orange
                                         )
                                         if m.isUSBIFCertified {
@@ -235,19 +235,19 @@ struct CablesPortsView: View {
                                         }
                                     }
                                     HStack(spacing: 16) {
-                                        KeyValueRow("Power Rating", "\(m.maxWatts) W (\(m.maxVoltageV)V @ \(m.maxCurrentA)A)")
-                                        KeyValueRow("Data Speed Rating", m.ratedSpeedLabel)
+                                        KeyValueRow(L10n.tr("Power Rating"), "\(m.maxWatts) W (\(m.maxVoltageV)V @ \(m.maxCurrentA)A)")
+                                        KeyValueRow(L10n.tr("Data Speed Rating"), m.ratedSpeedLabel)
                                     }
                                     HStack(spacing: 16) {
-                                        KeyValueRow("Cable Construction", m.isOpticalCable ? "Optical Active" : (m.isActiveCable ? "Active Electronic" : "Passive Copper"))
+                                        KeyValueRow(L10n.tr("Cable Construction"), m.isOpticalCable ? L10n.tr("Optical Active") : (m.isActiveCable ? L10n.tr("Active Electronic") : L10n.tr("Passive Copper")))
                                         KeyValueRow(
-                                            "USB-IF XID / Vendor",
-                                            m.xidCertID.map { String(format: "0x%08X · %@", $0, m.vendorName ?? "Unknown") } ?? (m.vendorName ?? "Not reported"),
+                                            L10n.tr("USB-IF XID / Vendor"),
+                                            m.xidCertID.map { String(format: "0x%08X · %@", $0, m.vendorName ?? L10n.tr("Unknown")) } ?? (m.vendorName ?? L10n.tr("Not reported")),
                                             helpTerm: .xid
                                         )
                                     }
                                     if m.lengthHint != "Not reported" {
-                                        KeyValueRow("Est. Cable Length (Latency)", m.lengthHint)
+                                        KeyValueRow(L10n.tr("Est. Cable Length (Latency)"), m.lengthHint)
                                     }
                                     if !m.rawVDOs.isEmpty {
                                         Text(m.rawVDOs.joined(separator: "  ·  "))

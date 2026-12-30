@@ -9,6 +9,10 @@ public enum ChargingPhase: String, Sendable, Codable {
     case taperCV = "Constant Voltage (CV Taper)"
     case trickleTopOff = "Trickle / Top-Off"
     case pausedOrLimited = "Paused / Charge Limited"
+
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
 }
 
 public struct BottleneckDiagnosis: Sendable, Codable, Hashable {
@@ -16,6 +20,10 @@ public struct BottleneckDiagnosis: Sendable, Codable, Hashable {
     public let detail: String
     public let severity: String // "ok", "info", "warning", "critical"
     public let limitingFactor: String
+
+    public var localizedLimitingFactor: String {
+        L10n.tr(limitingFactor)
+    }
 }
 
 public struct ChargeTimeEstimate: Sendable, Codable, Hashable {
@@ -268,64 +276,64 @@ public final class ChargingIntelligenceAnalyzer: @unchecked Sendable {
     ) -> BottleneckDiagnosis {
         if !snapshot.isExternalConnected {
             return BottleneckDiagnosis(
-                title: "Running on Battery",
-                detail: String(format: "System drawing %.1f W from battery (%d%% SoC).", sysW, snapshot.battery.socMacOS),
+                title: L10n.tr("Running on Battery"),
+                detail: L10n.tr("System drawing %.1f W from battery (%d%% SoC).", sysW, snapshot.battery.socMacOS),
                 severity: "info",
                 limitingFactor: "Unplugged"
             )
         }
         if snapshot.isPowerTelemetrySettling {
             return BottleneckDiagnosis(
-                title: "Charger Connected — BMS Telemetry Settling",
-                detail: String(format: "AppleSMC reports %.1f W DC-In (%.1f W system load); waiting for macOS battery gas gauge to refresh.", inW, sysW),
+                title: L10n.tr("Charger Connected — BMS Telemetry Settling"),
+                detail: L10n.tr("AppleSMC reports %.1f W DC-In (%.1f W system load); waiting for macOS battery gas gauge to refresh.", inW, sysW),
                 severity: "info",
                 limitingFactor: "Settling"
             )
         }
         if (snapshot.smcSensors.chieRaw ?? 0) != 0 {
             return BottleneckDiagnosis(
-                title: "Adapter Pass-Through Inhibited (Force Discharge)",
-                detail: "AppleSMC CHIE is non-zero — Mac is intentionally running off battery while plugged in.",
+                title: L10n.tr("Adapter Pass-Through Inhibited (Force Discharge)"),
+                detail: L10n.tr("AppleSMC CHIE is non-zero — Mac is intentionally running off battery while plugged in."),
                 severity: "warning",
                 limitingFactor: "SMC CHIE Override"
             )
         }
         if batW < -1.0 && sysW > inW + 0.5 {
             return BottleneckDiagnosis(
-                title: "Battery Draining While Plugged In",
-                detail: String(format: "System load (%.1f W) exceeds charger input (%.1f W) by %.1f W.", sysW, inW, sysW - inW),
+                title: L10n.tr("Battery Draining While Plugged In"),
+                detail: L10n.tr("System load (%.1f W) exceeds charger input (%.1f W) by %.1f W.", sysW, inW, sysW - inW),
                 severity: "critical",
                 limitingFactor: "Adapter Underpowered for Load"
             )
         }
         if batW < -1.0 {
             return BottleneckDiagnosis(
-                title: "Battery Briefly Discharging on AC",
-                detail: String(format: "Battery reporting %.1f W while DC-In is %.1f W (transient load spike or BMS hold).", batW, inW),
+                title: L10n.tr("Battery Briefly Discharging on AC"),
+                detail: L10n.tr("Battery reporting %.1f W while DC-In is %.1f W (transient load spike or BMS hold).", batW, inW),
                 severity: "info",
                 limitingFactor: "Transient / BMS Hold"
             )
         }
         if isActivelyThermallyThrottled {
             return BottleneckDiagnosis(
-                title: "Thermally Throttled Charging",
-                detail: "macOS thermal management is actively reducing charge current to protect battery cells.",
+                title: L10n.tr("Thermally Throttled Charging"),
+                detail: L10n.tr("macOS thermal management is actively reducing charge current to protect battery cells."),
                 severity: "warning",
                 limitingFactor: "Thermal Limit"
             )
         }
         if phase == .taperCV || phase == .trickleTopOff {
             return BottleneckDiagnosis(
-                title: "Normal CV Taper Above 80% SoC",
-                detail: String(format: "At %d%% SoC, lithium cells naturally taper current (%.2fC) to protect longevity.", snapshot.battery.socMacOS, batW / max(10, snapshot.battery.fullPackWh)),
+                title: L10n.tr("Normal CV Taper Above 80% SoC"),
+                detail: L10n.tr("At %d%% SoC, lithium cells naturally taper current (%.2fC) to protect longevity.", snapshot.battery.socMacOS, batW / max(10, snapshot.battery.fullPackWh)),
                 severity: "ok",
                 limitingFactor: "Battery Chemistry (CV Taper)"
             )
         }
         if phase == .idleOnAC || phase == .pausedOrLimited {
             return BottleneckDiagnosis(
-                title: "Battery Holding Charge on AC",
-                detail: "Power is routed directly to system load; charging is paused or full.",
+                title: L10n.tr("Battery Holding Charge on AC"),
+                detail: L10n.tr("Power is routed directly to system load; charging is paused or full."),
                 severity: "info",
                 limitingFactor: "Charge Hold / Full"
             )
@@ -335,32 +343,32 @@ public final class ChargingIntelligenceAnalyzer: @unchecked Sendable {
         let maxCurrentA = snapshot.activePortController?.activeContractRdo?.operatingCurrentA ?? (Double(snapshot.adapter?.currentMa ?? 0) / 1000.0)
         if negotiatedW > 0 && negotiatedW <= 62 && maxCurrentA <= 3.05 && snapshot.macProfile.fastChargeTargetWatts >= 90 {
             return BottleneckDiagnosis(
-                title: "Capped at 60W (3A Cable or 60W Adapter)",
-                detail: String(format: "Contract is limited to 20V × 3A (%.1f W input, %.1f W system load, %+.1f W battery). Use a 5A eMarked 100W/240W cable or MagSafe 3 with a %dW+ charger.", inW, sysW, batW, snapshot.macProfile.fastChargeTargetWatts),
+                title: L10n.tr("Capped at 60W (3A Cable or 60W Adapter)"),
+                detail: L10n.tr("Contract is limited to 20V × 3A (%.1f W input, %.1f W system load, %+.1f W battery). Use a 5A eMarked 100W/240W cable or MagSafe 3 with a %dW+ charger.", inW, sysW, batW, snapshot.macProfile.fastChargeTargetWatts),
                 severity: "warning",
                 limitingFactor: "3A / 60W Cap"
             )
         }
         if inW > 10 && sysW > inW * 0.55 && batW < 20 {
             return BottleneckDiagnosis(
-                title: "High System Load Sharing Charger Power",
-                detail: String(format: "System load (%.1f W) is consuming most of the %.1f W input, leaving %.1f W for charging.", sysW, inW, batW),
+                title: L10n.tr("High System Load Sharing Charger Power"),
+                detail: L10n.tr("System load (%.1f W) is consuming most of the %.1f W input, leaving %.1f W for charging.", sysW, inW, batW),
                 severity: "info",
                 limitingFactor: "System Load Share"
             )
         }
         if negotiatedW > 0 && negotiatedW < Double(snapshot.macProfile.fastChargeTargetWatts) * 0.85 {
             return BottleneckDiagnosis(
-                title: "Adapter Below Fast-Charge Target",
-                detail: "Connected \(Int(negotiatedW)) W adapter is below \(snapshot.macProfile.displayName)'s \(snapshot.macProfile.fastChargeTargetWatts) W fast-charge target.",
+                title: L10n.tr("Adapter Below Fast-Charge Target"),
+                detail: L10n.tr("Connected %d W adapter is below %@'s %d W fast-charge target.", Int(negotiatedW), snapshot.macProfile.displayName, snapshot.macProfile.fastChargeTargetWatts),
                 severity: "info",
                 limitingFactor: "Adapter Rating"
             )
         }
 
         return BottleneckDiagnosis(
-            title: "Optimal Fast Charging",
-            detail: String(format: "Delivering %.1f W into battery (%.1f W wall input, %.1f W system load).", batW, inW, sysW),
+            title: L10n.tr("Optimal Fast Charging"),
+            detail: L10n.tr("Delivering %.1f W into battery (%.1f W wall input, %.1f W system load).", batW, inW, sysW),
             severity: "ok",
             limitingFactor: "None"
         )

@@ -22,13 +22,13 @@ struct BatteryDeepHealthView: View {
                 // 1. Top Battery Readout Strip
                 InstrumentReadoutStrip {
                     MetricCell(
-                        "SoC (macOS / HW)",
+                        L10n.tr("SoC (macOS / HW)"),
                         value: "\(b.socMacOS)%",
-                        detail: b.socHardware.map { "Hardware \($0)%" } ?? "HW N/A"
+                        detail: b.socHardware.map { L10n.tr("Hardware %d%%", $0) } ?? "HW N/A"
                     )
                     Divider()
                     MetricCell(
-                        "Pack Health",
+                        L10n.tr("Pack Health"),
                         value: String(format: "%.1f%%", b.healthPercent),
                         detail: assess.conditionLabel,
                         tint: b.healthPercent >= 80 ? .green : .orange,
@@ -36,13 +36,13 @@ struct BatteryDeepHealthView: View {
                     )
                     Divider()
                     MetricCell(
-                        "Cycle Count",
+                        L10n.tr("Cycle Count"),
                         value: "\(b.cycleCount)",
-                        detail: b.designCycleCount.map { "Design \($0)" } ?? "—"
+                        detail: b.designCycleCount.map { L10n.tr("Design %d", $0) } ?? "—"
                     )
                     Divider()
                     MetricCell(
-                        "Cell Imbalance Δ",
+                        L10n.tr("Cell Imbalance Δ"),
                         value: b.cellImbalanceMv.map { "\($0) mV" } ?? "—",
                         detail: assess.imbalanceStatus,
                         tint: (b.cellImbalanceMv ?? 0) > 40 ? .orange : .green,
@@ -50,56 +50,56 @@ struct BatteryDeepHealthView: View {
                     )
                     Divider()
                     MetricCell(
-                        "Peak Temp",
+                        L10n.tr("Peak Temp"),
                         value: assess.peakBatteryTempC.map { String(format: "%.1f °C", $0) } ?? "—",
-                        detail: smc.available ? "SMC TB0T–2T active" : "Pack sensor",
+                        detail: smc.available ? L10n.tr("SMC TB0T–2T active") : L10n.tr("Pack sensor"),
                         tint: (assess.peakBatteryTempC ?? 0) >= 40 ? .orange : .primary
                     )
                 }
 
                 // 2. Pack Identity, Capacity & 3-Sensor SMC Temps
                 HStack(alignment: .top, spacing: 12) {
-                    InstrumentSection("Gas Gauge & Cell Chemistry") {
+                    InstrumentSection(L10n.tr("Gas Gauge & Cell Chemistry")) {
                         VStack(spacing: 6) {
-                            KeyValueRow("Cell Vendor", b.cellVendor ?? "Not reported")
-                            KeyValueRow("Gas Gauge IC", b.deviceName ?? "Not reported")
-                            KeyValueRow("ChemID / FW", "\(b.chemID.map { String(format: "0x%X", $0) } ?? "—") · \(b.gasGaugeFirmwareVersion.map { String(format: "0x%X", $0) } ?? "—")")
-                            KeyValueRow("Manufacture Date", b.manufactureDate ?? "Not reported")
+                            KeyValueRow(L10n.tr("Cell Vendor"), b.cellVendor ?? L10n.tr("Not reported"))
+                            KeyValueRow(L10n.tr("Gas Gauge IC"), b.deviceName ?? L10n.tr("Not reported"))
+                            KeyValueRow(L10n.tr("ChemID / FW"), "\(b.chemID.map { String(format: "0x%X", $0) } ?? "—") · \(b.gasGaugeFirmwareVersion.map { String(format: "0x%X", $0) } ?? "—")")
+                            KeyValueRow(L10n.tr("Manufacture Date"), b.manufactureDate ?? L10n.tr("Not reported"))
                             if let firstUse = b.dateOfFirstUse {
-                                KeyValueRow("Date of First Use", firstUse)
+                                KeyValueRow(L10n.tr("Date of First Use"), firstUse)
                             }
-                            KeyValueRow("Capacity (Max / Design)", "\(b.nominalChargeCapacityMah ?? b.rawMaxCapacityMah) / \(b.designCapacityMah) mAh")
+                            KeyValueRow(L10n.tr("Capacity (Max / Design)"), "\(b.nominalChargeCapacityMah ?? b.rawMaxCapacityMah) / \(b.designCapacityMah) mAh")
                             if b.trueRemainingCapacityMah != nil || b.absoluteCapacityMah != nil {
                                 KeyValueRow(
-                                    "True Rem. / Absolute Cap",
+                                    L10n.tr("True Rem. / Absolute Cap"),
                                     "\(b.trueRemainingCapacityMah.map { "\($0) mAh" } ?? "—") · \(b.absoluteCapacityMah.map { "\($0) mAh" } ?? "—")"
                                 )
                             }
                             KeyValueRow(
-                                "Pack Voltage / Current",
+                                L10n.tr("Pack Voltage / Current"),
                                 "\(b.voltageMv.map { String(format: "%.3f V", Double($0) / 1000.0) } ?? "—") · \((b.instantAmperageMa ?? b.amperageMa).map { "\($0) mA" } ?? "—")"
                             )
                             if let bootMv = b.bootVoltageMv, bootMv > 0 {
-                                KeyValueRow("Boot Voltage", String(format: "%.3f V", Double(bootMv) / 1000.0))
+                                KeyValueRow(L10n.tr("Boot Voltage"), String(format: "%.3f V", Double(bootMv) / 1000.0))
                             }
                             if let emptyMin = b.avgTimeToEmptyMin {
-                                KeyValueRow("Gas-Gauge Time to Empty", emptyMin < 60 ? "\(emptyMin) min" : "\(emptyMin / 60)h \(emptyMin % 60)m")
+                                KeyValueRow(L10n.tr("Gas-Gauge Time to Empty"), emptyMin < 60 ? L10n.tr("%d min", emptyMin) : "\(emptyMin / 60)h \(emptyMin % 60)m")
                             }
                             if let hw = b.socHardware, abs(hw - b.socMacOS) >= 4 {
-                                KeyValueRow("Fuel-Gauge Drift", "macOS \(b.socMacOS)% vs HW \(hw)% (Δ\(abs(hw - b.socMacOS))%)", tint: .orange, helpTerm: .calibration)
+                                KeyValueRow(L10n.tr("Fuel-Gauge Drift"), "macOS \(b.socMacOS)% vs HW \(hw)% (Δ\(abs(hw - b.socMacOS))%)", tint: .orange, helpTerm: .calibration)
                             }
                         }
                     }
 
-                    InstrumentSection("Battery Temperature & Voltage Sensors") {
+                    InstrumentSection(L10n.tr("Battery Temperature & Voltage Sensors")) {
                         VStack(spacing: 6) {
-                            KeyValueRow("TB0T (Sensor 0)", smc.batteryTemp0C.map { String(format: "%.2f °C", $0) } ?? "Not reported")
-                            KeyValueRow("TB1T (Sensor 1)", smc.batteryTemp1C.map { String(format: "%.2f °C", $0) } ?? "Not reported")
-                            KeyValueRow("TB2T (Sensor 2)", smc.batteryTemp2C.map { String(format: "%.2f °C", $0) } ?? "Not reported")
+                            KeyValueRow(L10n.tr("TB0T (Sensor 0)"), smc.batteryTemp0C.map { String(format: "%.2f °C", $0) } ?? L10n.tr("Not reported"))
+                            KeyValueRow(L10n.tr("TB1T (Sensor 1)"), smc.batteryTemp1C.map { String(format: "%.2f °C", $0) } ?? L10n.tr("Not reported"))
+                            KeyValueRow(L10n.tr("TB2T (Sensor 2)"), smc.batteryTemp2C.map { String(format: "%.2f °C", $0) } ?? L10n.tr("Not reported"))
                             Divider()
                             KeyValueRow("BC1V / BC2V / BC3V", formatSMCBanks(smc))
-                            KeyValueRow("Pack Virtual Temp", b.virtualTemperatureC.map { String(format: "%.1f °C", $0) } ?? "Not reported")
-                            KeyValueRow("Daily SoC Range", (b.dailyMinSoc != nil && b.dailyMaxSoc != nil) ? "\(b.dailyMinSoc!)% – \(b.dailyMaxSoc!)%" : "Not reported")
+                            KeyValueRow(L10n.tr("Pack Virtual Temp"), b.virtualTemperatureC.map { String(format: "%.1f °C", $0) } ?? L10n.tr("Not reported"))
+                            KeyValueRow(L10n.tr("Daily SoC Range"), (b.dailyMinSoc != nil && b.dailyMaxSoc != nil) ? "\(b.dailyMinSoc!)% – \(b.dailyMaxSoc!)%" : L10n.tr("Not reported"))
                         }
                     }
                 }
@@ -129,18 +129,18 @@ struct BatteryDeepHealthView: View {
                 }
 
                 // 4. 3-Bank Cell Telemetry Table
-                InstrumentSection("Battery Cell Banks", trailing: "\(b.banks.count) banks", helpTerm: .weightedRa) {
+                InstrumentSection(L10n.tr("Battery Cell Banks"), trailing: L10n.tr("%d banks", b.banks.count), helpTerm: .weightedRa) {
                     if b.banks.isEmpty {
-                        Text("Per-bank cell telemetry is not reported by this Mac.")
+                        Text(L10n.tr("Per-bank cell telemetry is not reported by this Mac."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
                         Table(b.banks) {
-                            TableColumn("Bank") { bank in
-                                Text("Bank \(bank.bankIndex)").font(.system(.body, design: .monospaced).weight(.semibold))
+                            TableColumn(L10n.tr("Bank")) { bank in
+                                Text(L10n.tr("Bank %d", bank.bankIndex)).font(.system(.body, design: .monospaced).weight(.semibold))
                             }
                             .width(75)
-                            TableColumn("Cell Voltage") { bank in
+                            TableColumn(L10n.tr("Cell Voltage")) { bank in
                                 Text(bank.cellVoltageMv.map { "\($0) mV" } ?? "—")
                                     .font(.system(.body, design: .monospaced))
                                     .monospacedDigit()
@@ -150,23 +150,23 @@ struct BatteryDeepHealthView: View {
                                     .font(.system(.body, design: .monospaced))
                                     .monospacedDigit()
                             }
-                            TableColumn("Weighted Ra") { bank in
+                            TableColumn(L10n.tr("Weighted Ra")) { bank in
                                 Text(bank.weightedRaMOhm.map { "\($0) mΩ" } ?? "—")
                                     .font(.system(.body, design: .monospaced))
                                     .monospacedDigit()
                             }
-                            TableColumn("Chem Weighted Ra") { bank in
+                            TableColumn(L10n.tr("Chem Weighted Ra")) { bank in
                                 Text(bank.chemicalWeightedRaMOhm.map { "\($0) mΩ" } ?? "—")
                                     .font(.system(.body, design: .monospaced))
                                     .monospacedDigit()
                             }
-                            TableColumn("Time @ High SoC") { bank in
+                            TableColumn(L10n.tr("Time @ High SoC")) { bank in
                                 Text(bank.timeAtHighSocSec.map { String(format: "%.1f hrs", Double($0) / 3600.0) } ?? "—")
                                     .font(.system(.caption, design: .monospaced))
                                     .monospacedDigit()
                                     .foregroundStyle(.secondary)
                             }
-                            TableColumn("Ra Points") { bank in
+                            TableColumn(L10n.tr("Ra Points")) { bank in
                                 Text("\(bank.raTableMOhm.count) pts")
                                     .font(.system(.caption, design: .monospaced))
                                     .foregroundStyle(.secondary)
@@ -179,9 +179,9 @@ struct BatteryDeepHealthView: View {
 
                 // 5. 15-Point Ra00–Ra14 Impedance Curve Chart
                 let hasRa = b.banks.contains { !$0.raTableMOhm.isEmpty }
-                InstrumentSection("15-Point Internal Impedance Curve (Ra00–Ra14, mΩ)", helpTerm: .raTable) {
+                InstrumentSection(L10n.tr("15-Point Internal Impedance Curve (Ra00–Ra14, mΩ)"), helpTerm: .raTable) {
                     if !hasRa {
-                        Text("Ra00–Ra14 impedance curves are not reported by this Mac.")
+                        Text(L10n.tr("Ra00–Ra14 impedance curves are not reported by this Mac."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     } else {
@@ -216,12 +216,12 @@ struct BatteryDeepHealthView: View {
                 // 6. Sleep Drain & Wake-History Analyzer + Long-Term Health Trend
                 HStack(alignment: .top, spacing: 12) {
                     InstrumentSection(
-                        "Sleep Drain & Wake History (24h)",
-                        trailing: "\(monitor.extended.sleepDrainEvents.count) sleep interval(s)",
+                        L10n.tr("Sleep Drain & Wake History (24h)"),
+                        trailing: L10n.tr("%d sleep interval(s)", monitor.extended.sleepDrainEvents.count),
                         helpTerm: .darkWake
                     ) {
                         if monitor.extended.sleepDrainEvents.isEmpty {
-                            Text("No 5+ minute sleep intervals found in the last 24h pmset log.")
+                            Text(L10n.tr("No 5+ minute sleep intervals found in the last 24h pmset log."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         } else {
@@ -277,8 +277,8 @@ struct BatteryDeepHealthView: View {
                     }
 
                     InstrumentSection(
-                        "Long-Term Battery Health Log",
-                        trailing: monitor.estimatedCyclesTo80.map { "~\($0) cycles to 80%" } ?? "\(monitor.batteryHistory.count) daily log(s)"
+                        L10n.tr("Long-Term Battery Health Log"),
+                        trailing: monitor.estimatedCyclesTo80.map { L10n.tr("~%d cycles to 80%%", $0) } ?? L10n.tr("%d daily log(s)", monitor.batteryHistory.count)
                     ) {
                         let datedHistory: [(date: Date, entry: BatteryHealthHistoryEntry)] = monitor.batteryHistory.compactMap { entry in
                             guard let d = Self.dayFormatter.date(from: entry.dateString) else { return nil }
@@ -336,13 +336,13 @@ struct BatteryDeepHealthView: View {
                             Divider()
                             // Guided Battery Calibration Assistant
                             HStack {
-                                ExplainedLabel("Battery Calibration Assistant", term: .calibration, font: .caption.weight(.semibold))
+                                ExplainedLabel(L10n.tr("Battery Calibration Assistant"), term: .calibration, font: .caption.weight(.semibold))
                                 Spacer()
                                 if monitor.calibrationStep == 0 {
-                                    Button("Start Guide") { monitor.calibrationStep = 1 }
+                                    Button(L10n.tr("Start Guide")) { monitor.calibrationStep = 1 }
                                         .controlSize(.small)
                                 } else {
-                                    Button("Reset") { monitor.calibrationStep = 0 }
+                                    Button(L10n.tr("Reset")) { monitor.calibrationStep = 0 }
                                         .controlSize(.small)
                                 }
                             }
@@ -355,50 +355,50 @@ struct BatteryDeepHealthView: View {
 
                 // 7. Lifetime Extremes & Safety Flags
                 HStack(alignment: .top, spacing: 12) {
-                    InstrumentSection("Lifetime Extremes") {
+                    InstrumentSection(L10n.tr("Lifetime Extremes")) {
                         if let lt = b.lifetime {
                             VStack(spacing: 6) {
-                                KeyValueRow("Total Operating Time", lt.totalOperatingTimeMin.map { "\($0 / 60) hrs" } ?? "—")
+                                KeyValueRow(L10n.tr("Total Operating Time"), lt.totalOperatingTimeMin.map { "\($0 / 60) hrs" } ?? "—")
                                 KeyValueRow(
-                                    "Temp Min / Avg / Max",
+                                    L10n.tr("Temp Min / Avg / Max"),
                                     "\(lt.minTempC.map { String(format: "%.1f", $0) } ?? "—") / \(lt.avgTempC.map { String(format: "%.1f", $0) } ?? "—") / \(lt.maxTempC.map { String(format: "%.1f", $0) } ?? "—") °C"
                                 )
                                 KeyValueRow(
-                                    "Peak Charge / Discharge",
+                                    L10n.tr("Peak Charge / Discharge"),
                                     "\(lt.maxChargeCurrentMa.map { "\($0) mA" } ?? "—") / \(lt.maxDischargeCurrentMa.map { "\($0) mA" } ?? "—")"
                                 )
                                 KeyValueRow(
-                                    "Pack Voltage Min / Max",
+                                    L10n.tr("Pack Voltage Min / Max"),
                                     "\(lt.minPackVoltageMv.map { "\($0) mV" } ?? "—") / \(lt.maxPackVoltageMv.map { "\($0) mV" } ?? "—")"
                                 )
                             }
                         } else {
-                            Text("LifetimeData not reported by this Mac.")
+                            Text(L10n.tr("LifetimeData not reported by this Mac."))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                         }
                     }
 
-                    InstrumentSection("Safety Flags & Recommendations") {
+                    InstrumentSection(L10n.tr("Safety Flags & Recommendations")) {
                         let pf = b.permanentFailureStatus ?? 0
                         let dc = b.cellDisconnectCount ?? 0
                         let upo = b.shutdownReason ?? 0
                         VStack(alignment: .leading, spacing: 6) {
                             KeyValueRow(
-                                "Permanent Failure Status",
-                                pf == 0 ? "OK (0 — No Lock)" : "FAULT (0x\(String(pf, radix: 16, uppercase: true)))",
+                                L10n.tr("Permanent Failure Status"),
+                                pf == 0 ? L10n.tr("OK (0 — No Lock)") : "FAULT (0x\(String(pf, radix: 16, uppercase: true)))",
                                 tint: pf == 0 ? .green : .red,
                                 helpTerm: .permanentFailure
                             )
                             KeyValueRow(
-                                "Cell Disconnect Count",
-                                dc == 0 ? "OK (0)" : "\(dc) event(s)",
+                                L10n.tr("Cell Disconnect Count"),
+                                dc == 0 ? "OK (0)" : L10n.tr("%d event(s)", dc),
                                 tint: dc == 0 ? .green : .orange,
                                 helpTerm: .cellDisconnect
                             )
                             KeyValueRow(
-                                "Shutdown Reason (UPO)",
-                                upo == 0 ? "Clean (0)" : "Code \(upo)",
+                                L10n.tr("Shutdown Reason (UPO)"),
+                                upo == 0 ? L10n.tr("Clean (0)") : L10n.tr("Code %d", upo),
                                 tint: upo == 0 ? .green : .orange,
                                 helpTerm: .upoShutdown
                             )

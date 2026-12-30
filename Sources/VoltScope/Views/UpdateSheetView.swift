@@ -8,23 +8,23 @@ struct UpdateSheetView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("VoltScope Updates")
+            Text(L10n.tr("VoltScope Updates"))
                 .font(.headline)
-            Text("Installed version: v\(updateService.currentVersion.description)")
+            Text(L10n.tr("Installed version: v%@", updateService.currentVersion.description))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             HStack {
-                Button("Open Releases Page") {
+                Button(L10n.tr("Open Releases Page")) {
                     updateService.openReleasesOverview()
                 }
                 Spacer()
-                Button("Check for Updates…") {
+                Button(L10n.tr("Check for Updates…")) {
                     updateService.checkForUpdates()
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(!updateService.canCheckForUpdates)
-                Button("Close") { dismiss() }
+                Button(L10n.tr("Close")) { dismiss() }
             }
         }
         .padding(20)

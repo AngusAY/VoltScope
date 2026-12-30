@@ -373,6 +373,30 @@ public final class PowerTelemetryMonitor {
     }
 
     /// Triggers a non-blocking hardware snapshot read off the main thread (coalesces overlapping polls).
+    /// Immediately recomputes all localized diagnostic reports from the current snapshot
+    /// when the user switches languages at runtime.
+    public func recomputeLocalizedReports() {
+        let snap = self.snapshot
+        self.score = ChargerScorer.evaluate(
+            snapshot: snap,
+            stability: stability,
+            stressVerdict: lastStressVerdict,
+            sessionBaseline: sessionBaseline
+        )
+        self.batteryHealth = BatteryHealthAnalyzer.analyze(snapshot: snap)
+        self.intelligence = intelligenceAnalyzer.analyze(
+            snapshot: snap,
+            electricityRatePerKWh: electricityRatePerKWh,
+            currencySymbol: currencySymbol
+        )
+        self.cableAdvice = CablePortAdvisor.analyze(snapshot: snap, cableEMarkers: extended.cableEMarkers)
+        self.deviceCompatibility = DeviceCompatibilityMatrix.evaluate(
+            pdos: snap.activePortController?.decodedPDOs ?? [],
+            negotiatedWatts: Double(snap.adapter?.watts ?? 0),
+            customDevices: customDevices
+        )
+    }
+
     public func refreshNow() {
         guard !isRefreshingSnapshot else { return }
         isRefreshingSnapshot = true
@@ -432,7 +456,7 @@ public final class PowerTelemetryMonitor {
                 severity: "info"
             )
             events = eventTracker.events
-            showToast("Top-Up complete — restored \(restored.displayName)")
+            showToast(L10n.tr("Top-Up complete — restored %@", restored.displayName))
         }
 
         // Clear stale stress test verdict & refresh session baseline when unplugging or switching chargers
@@ -681,12 +705,12 @@ public final class PowerTelemetryMonitor {
         recordedPoints = []
         recordingStartedAt = Date()
         isRecordingSession = true
-        showToast("Session recording started")
+        showToast(L10n.tr("Session recording started"))
     }
 
     public func stopRecordingSession() {
         isRecordingSession = false
-        showToast("Recorded \(recordedPoints.count) sample(s)")
+        showToast(L10n.tr("Recorded %d sample(s)", recordedPoints.count))
     }
 
     public func clearRecordedSession() {
@@ -944,7 +968,7 @@ public final class PowerTelemetryMonitor {
                         severity: "warning"
                     )
                     self.events = self.eventTracker.events
-                    self.showToast("Stress test aborted: \(reason)")
+                    self.showToast(L10n.tr("Stress test aborted: %@", reason))
                 }
                 return
             }
@@ -959,7 +983,7 @@ public final class PowerTelemetryMonitor {
                 severity: verdict.passed ? "info" : "warning"
             )
             self.events = self.eventTracker.events
-            self.showToast(verdict.passed ? "Stress test passed!" : "Stress test warning — check Telemetry")
+            self.showToast(verdict.passed ? L10n.tr("Stress test passed!") : L10n.tr("Stress test warning — check Telemetry"))
             self.refreshNow()
         }
     }
@@ -1003,7 +1027,7 @@ public final class PowerTelemetryMonitor {
             severity: "info"
         )
         events = eventTracker.events
-        showToast("Started \(mins)-min Sustained Watch")
+        showToast(L10n.tr("Started %d-min Sustained Watch", mins))
     }
 
     public func cancelSustainedWatch() {
@@ -1012,7 +1036,7 @@ public final class PowerTelemetryMonitor {
         sustainedWatchStart = nil
         sustainedWatchProgress = 0
         sustainedWatchElapsedSec = 0
-        showToast("Sustained watch cancelled")
+        showToast(L10n.tr("Sustained watch cancelled"))
     }
 
     private func updateSustainedWatchIfActive(snapshot snap: ChargerSnapshot) {
@@ -1134,7 +1158,7 @@ public final class PowerTelemetryMonitor {
             negotiatedWatts: Double(snapshot.adapter?.watts ?? 0),
             customDevices: customDevices
         )
-        showToast("Added \(trimmed) to My Devices")
+        showToast(L10n.tr("Added %@ to My Devices", trimmed))
     }
 
     public func deleteCustomDevice(id: UUID) {
@@ -1145,7 +1169,7 @@ public final class PowerTelemetryMonitor {
             negotiatedWatts: Double(snapshot.adapter?.watts ?? 0),
             customDevices: customDevices
         )
-        showToast("Removed custom device")
+        showToast(L10n.tr("Removed custom device"))
     }
 
     // MARK: - Tool 1: USB Accessory Power Meter (ΔW via AppleSMC PSTR)
@@ -1347,9 +1371,9 @@ public final class PowerTelemetryMonitor {
         isRecordingCurve.toggle()
         if isRecordingCurve {
             recordChargingCurvePoint(snapshot: snapshot, force: true)
-            showToast("Charging curve recording started")
+            showToast(L10n.tr("Charging curve recording started"))
         } else {
-            showToast("Charging curve recording paused (\(chargingCurvePoints.count) pts)")
+            showToast(L10n.tr("Charging curve recording paused (%d pts)", chargingCurvePoints.count))
         }
     }
 

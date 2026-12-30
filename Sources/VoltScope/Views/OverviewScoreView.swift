@@ -27,8 +27,8 @@ struct OverviewScoreView: View {
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(spacing: 8) {
                             Text(snap.isExternalConnected
-                                 ? (snap.adapter?.displayTitle ?? "External Power")
-                                 : "Running on Battery")
+                                 ? (snap.adapter?.displayTitle ?? L10n.tr("External Power"))
+                                 : L10n.tr("Running on Battery"))
                                 .font(.title2.weight(.semibold))
                                 .lineLimit(1)
 
@@ -39,12 +39,12 @@ struct OverviewScoreView: View {
                                     color: .green
                                 )
                             } else {
-                                StatusBadge(text: "Unplugged", color: .secondary)
+                                StatusBadge(text: L10n.tr("Unplugged"), color: .secondary)
                             }
 
                             if snap.isExternalConnected {
                                 StatusBadge(
-                                    text: monitor.score.verificationStatus.rawValue,
+                                    text: monitor.score.verificationStatus.localizedLabel,
                                     color: monitor.score.verificationStatus == .stressVerified ? .green
                                         : (monitor.score.verificationStatus == .loadObserved ? .accentColor : .orange)
                                 )
@@ -59,7 +59,7 @@ struct OverviewScoreView: View {
                         HStack(spacing: 8) {
                             if let ad = snap.adapter {
                                 metaPill(ad.familyName)
-                                metaPill("\(ad.watts) W Rated")
+                                metaPill(L10n.tr("%d W Rated", ad.watts))
                                 if let rdo = snap.activePortController?.activeContractRdo,
                                    let v = rdo.operatingVoltageV, let a = rdo.operatingCurrentA {
                                     metaPill(String(format: "PDO #%d · %.0fV × %.2fA", rdo.objectPosition, v, a))
@@ -69,8 +69,8 @@ struct OverviewScoreView: View {
                                 }
                             } else {
                                 metaPill("\(snap.battery.socMacOS)% SoC")
-                                metaPill(String(format: "%.1f%% Health", snap.battery.healthPercent))
-                                metaPill("\(snap.battery.cycleCount) Cycles")
+                                metaPill(L10n.tr("%.1f%% Health", snap.battery.healthPercent))
+                                metaPill(L10n.tr("%d Cycles", snap.battery.cycleCount))
                             }
                         }
                     }
@@ -79,13 +79,13 @@ struct OverviewScoreView: View {
 
                     VStack(alignment: .trailing, spacing: 6) {
                         HStack(spacing: 6) {
-                            Button("Port & Cable") { onNavigate?(.cables) }
-                            Button("Power Profiles") { onNavigate?(.pdos) }
-                            Button("Battery") { onNavigate?(.battery) }
+                            Button(L10n.tr("Port & Cable")) { onNavigate?(.cables) }
+                            Button(L10n.tr("Power Profiles")) { onNavigate?(.pdos) }
+                            Button(L10n.tr("Battery")) { onNavigate?(.battery) }
                         }
                         .controlSize(.small)
 
-                        Text("\(snap.macProfile.displayName) · Target \(snap.macProfile.fastChargeTargetWatts) W")
+                        Text(L10n.tr("%@ · Target %d W", snap.macProfile.displayName, snap.macProfile.fastChargeTargetWatts))
                             .font(.system(.caption2, design: .monospaced))
                             .foregroundStyle(.tertiary)
                     }
@@ -100,7 +100,7 @@ struct OverviewScoreView: View {
 
                 // 1. Active Bottleneck Callout Banner
                 HStack(alignment: .center, spacing: 12) {
-                    StatusBadge(text: intel.bottleneck.limitingFactor, color: bottleneckColor)
+                    StatusBadge(text: intel.bottleneck.localizedLimitingFactor, color: bottleneckColor)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(intel.bottleneck.title)
                             .font(.subheadline.weight(.semibold))
@@ -109,7 +109,7 @@ struct OverviewScoreView: View {
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    StatusBadge(text: intel.phase.rawValue, color: intel.phase == .fastCC ? .green : .secondary)
+                    StatusBadge(text: intel.phase.localizedLabel, color: intel.phase == .fastCC ? .green : .secondary)
                 }
                 .padding(.horizontal, 13)
                 .padding(.vertical, 10)
@@ -131,10 +131,10 @@ struct OverviewScoreView: View {
 
                 // 2. Live Energy Flow Schematic + Apple Silicon Subsystem Breakdown
                 InstrumentSection(
-                    "Live Power Flow",
+                    L10n.tr("Live Power Flow"),
                     trailing: snap.liveVbusVolts.map { v in
                         String(format: "VBUS %.2f V · IBUS %.2f A", v, snap.liveIbusAmps ?? 0)
-                    } ?? "Battery Supply",
+                    } ?? L10n.tr("Battery Supply"),
                     helpTerm: .vbus
                 ) {
                     VStack(alignment: .leading, spacing: 10) {
@@ -148,14 +148,14 @@ struct OverviewScoreView: View {
 
                 // 3. 24-Hour Battery Usage History & Top Power-Draining Processes
                 HStack(alignment: .top, spacing: 12) {
-                    InstrumentSection("24-Hour Usage History", trailing: "Green shade = AC Power") {
+                    InstrumentSection(L10n.tr("24-Hour Usage History"), trailing: L10n.tr("Green shade = AC Power")) {
                         VStack(alignment: .leading, spacing: 8) {
                             if !monitor.extended.usageHistory.isEmpty {
                                 UsageHistoryBarChart(buckets: monitor.extended.usageHistory, height: 86)
                             } else {
                                 HStack(spacing: 8) {
                                     ProgressView().controlSize(.small)
-                                    Text("Reading macOS pmset power log…")
+                                    Text(L10n.tr("Reading macOS pmset power log…"))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                 }
@@ -184,14 +184,14 @@ struct OverviewScoreView: View {
                     }
 
                     InstrumentSection(
-                        "Top Power-Draining Processes",
-                        trailing: "Est. CPU-weighted share of \(String(format: "%.1f W", snap.liveSystemLoadWatts))",
+                        L10n.tr("Top Power-Draining Processes"),
+                        trailing: L10n.tr("Est. CPU-weighted share of %.1f W", snap.liveSystemLoadWatts),
                         helpTerm: .assertions
                     ) {
                         if monitor.extended.topProcesses.isEmpty {
                             HStack(spacing: 8) {
                                 ProgressView().controlSize(.small)
-                                Text("Sampling active processes…")
+                                Text(L10n.tr("Sampling active processes…"))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                             }
@@ -204,7 +204,7 @@ struct OverviewScoreView: View {
                                             .lineLimit(1)
                                             .truncationMode(.tail)
                                         if p.hasSleepAssertion {
-                                            StatusBadge(text: "Awake", color: .orange)
+                                            StatusBadge(text: L10n.tr("Awake"), color: .orange)
                                         }
                                         Spacer()
                                         Text(String(format: "%5.1f%%", p.cpuPercent))
@@ -224,53 +224,53 @@ struct OverviewScoreView: View {
 
                 // 4. CC/CV Phase, ETA & Session Energy
                 HStack(alignment: .top, spacing: 12) {
-                    InstrumentSection("Charging Phase & ETA", trailing: intel.phase.rawValue, helpTerm: .ccCv) {
+                    InstrumentSection(L10n.tr("Charging Phase & ETA"), trailing: intel.phase.localizedLabel, helpTerm: .ccCv) {
                         VStack(spacing: 6) {
-                            KeyValueRow("Current C-Rate", String(format: "%+.2f C", intel.currentCRate), helpTerm: .cRate)
+                            KeyValueRow(L10n.tr("Current C-Rate"), String(format: "%+.2f C", intel.currentCRate), helpTerm: .cRate)
                             KeyValueRow(
-                                "Ideal C-Rate",
-                                intel.idealCRate.map { String(format: "%.2f C", $0) } ?? "Not reported"
+                                L10n.tr("Ideal C-Rate"),
+                                intel.idealCRate.map { String(format: "%.2f C", $0) } ?? L10n.tr("Not reported")
                             )
                             Divider()
                             if snap.isExternalConnected {
-                                KeyValueRow("ETA to 50%", formatETA(intel.eta.minutesTo50))
-                                KeyValueRow("ETA to 80%", formatETA(intel.eta.minutesTo80))
-                                KeyValueRow("ETA to 100%", formatETA(intel.eta.minutesTo100 ?? snap.battery.avgTimeToFullMin))
+                                KeyValueRow(L10n.tr("ETA to 50%"), formatETA(intel.eta.minutesTo50))
+                                KeyValueRow(L10n.tr("ETA to 80%"), formatETA(intel.eta.minutesTo80))
+                                KeyValueRow(L10n.tr("ETA to 100%"), formatETA(intel.eta.minutesTo100 ?? snap.battery.avgTimeToFullMin))
                             } else if let rt = intel.runtimeProfile {
                                 KeyValueRow(
-                                    "At Current (\(String(format: "%.1f W", rt.currentLoadWatts)))",
+                                    L10n.tr("At Current (%.1f W)", rt.currentLoadWatts),
                                     formatETA(rt.currentLoadMinutes),
                                     tint: .orange
                                 )
-                                KeyValueRow("Light / Idle (6 W)", formatETA(rt.lightLoadMinutes), tint: .green)
-                                KeyValueRow("Heavy Load (25 W)", formatETA(rt.heavyLoadMinutes), tint: .secondary)
+                                KeyValueRow(L10n.tr("Light / Idle (6 W)"), formatETA(rt.lightLoadMinutes), tint: .green)
+                                KeyValueRow(L10n.tr("Heavy Load (25 W)"), formatETA(rt.heavyLoadMinutes), tint: .secondary)
                             } else {
-                                KeyValueRow("ETA to 100%", formatETA(snap.battery.avgTimeToFullMin))
+                                KeyValueRow(L10n.tr("ETA to 100%"), formatETA(snap.battery.avgTimeToFullMin))
                             }
                         }
                     }
 
-                    InstrumentSection("Session Energy, Efficiency & Cost") {
+                    InstrumentSection(L10n.tr("Session Energy, Efficiency & Cost")) {
                         VStack(spacing: 6) {
-                            KeyValueRow("Session Duration", formatDuration(intel.energy.durationSeconds))
-                            KeyValueRow("Wall / DC-In Energy", String(format: "%.2f Wh", intel.energy.wallInputWh))
-                            KeyValueRow("Stored in Battery", String(format: "%.2f Wh", intel.energy.batteryStoredWh), tint: .green)
+                            KeyValueRow(L10n.tr("Session Duration"), formatDuration(intel.energy.durationSeconds))
+                            KeyValueRow(L10n.tr("Wall / DC-In Energy"), String(format: "%.2f Wh", intel.energy.wallInputWh))
+                            KeyValueRow(L10n.tr("Stored in Battery"), String(format: "%.2f Wh", intel.energy.batteryStoredWh), tint: .green)
                             KeyValueRow(
-                                intel.energy.isWasteHeatEstimated ? "Est. Mac Waste Heat (~8%)" : "Mac-Side Waste Heat",
+                                intel.energy.isWasteHeatEstimated ? L10n.tr("Est. Mac Waste Heat (~8%)") : L10n.tr("Mac-Side Waste Heat"),
                                 String(format: "%.2f Wh", intel.energy.wasteHeatWh),
                                 tint: .orange,
                                 helpTerm: .wasteHeatScope
                             )
                             if let eff = snap.telemetry.chargerEfficiencyPct, eff > 0 {
                                 KeyValueRow(
-                                    "Mac Stage Efficiency",
+                                    L10n.tr("Mac Stage Efficiency"),
                                     String(format: "%.1f%%", eff),
                                     tint: eff >= 85 ? .green : .orange,
                                     helpTerm: .chargerEfficiency
                                 )
                             }
                             KeyValueRow(
-                                "Est. Electricity Cost",
+                                L10n.tr("Est. Electricity Cost"),
                                 String(format: "%@%.4f", intel.energy.costCurrencySymbol, intel.energy.estimatedCost)
                             )
                         }
@@ -279,8 +279,8 @@ struct OverviewScoreView: View {
 
                 // 5. Active Charge Limiter Control Strip (Opt-In Gate · Async Non-Blocking)
                 InstrumentSection(
-                    "Active Hardware Charge Limiter",
-                    trailing: monitor.chargeLimiter.isOptInEnabled ? monitor.chargeLimiter.mode.displayName : "Read-Only (Opt-In in Settings)",
+                    L10n.tr("Active Hardware Charge Limiter"),
+                    trailing: monitor.chargeLimiter.isOptInEnabled ? monitor.chargeLimiter.mode.displayName : L10n.tr("Read-Only (Opt-In in Settings)"),
                     helpTerm: .chie
                 ) {
                     if monitor.chargeLimiter.isOptInEnabled {
@@ -385,30 +385,30 @@ struct OverviewScoreView: View {
                             .controlSize(.small)
 
                             HStack(spacing: 8) {
-                                Button("\(targetPct)% Cap (Sailing)") {
+                                Button(L10n.tr("%d%% Cap (Sailing)", targetPct)) {
                                     monitor.setChargeLimiterMode(.limit(targetPct: targetPct, sailingDelta: sailingDelta))
                                 }
-                                Button("Pause Charge") {
+                                Button(L10n.tr("Pause Charge")) {
                                     monitor.setChargeLimiterMode(.paused)
                                 }
-                                Button("Top-Up 100%") {
+                                Button(L10n.tr("Top-Up 100%")) {
                                     monitor.setChargeLimiterMode(.topUpTo100)
                                 }
-                                Button("Force Discharge (\(dischargePct)%)") {
+                                Button(L10n.tr("Force Discharge (%d%%)", dischargePct)) {
                                     monitor.setChargeLimiterMode(.forceDischarge(targetPct: dischargePct))
                                 }
                                 Spacer()
                                 if monitor.chargeLimiter.isHelperBusy {
                                     ProgressView().controlSize(.small)
                                 }
-                                Button("Probe SMC (Root)") {
+                                Button(L10n.tr("Probe SMC (Root)")) {
                                     Task {
                                         let caps = await monitor.chargeLimiter.probeHelperAsync(privileged: true)
                                         probeStatusText = caps.summary
-                                        monitor.showToast("SMC probe complete")
+                                        monitor.showToast(L10n.tr("SMC probe complete"))
                                     }
                                 }
-                                Button("Emergency Reset SMC") {
+                                Button(L10n.tr("Emergency Reset SMC")) {
                                     Task {
                                         let res = await monitor.chargeLimiter.emergencyResetSMCAsync(privileged: true)
                                         probeStatusText = res.message
@@ -422,13 +422,13 @@ struct OverviewScoreView: View {
 
                             if let suspended = monitor.chargeLimiter.autoActionSuspendedReason {
                                 HStack(spacing: 8) {
-                                    StatusBadge(text: "Auto-Action Paused", color: .orange)
+                                    StatusBadge(text: L10n.tr("Auto-Action Paused"), color: .orange)
                                     Text(suspended)
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(2)
                                     Spacer()
-                                    Button("Retry") {
+                                    Button(L10n.tr("Retry")) {
                                         monitor.chargeLimiter.clearAutoActionSuspension()
                                         monitor.refreshNow()
                                     }
@@ -443,11 +443,11 @@ struct OverviewScoreView: View {
                     } else {
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Text("All monitoring, scoring, and diagnostics run 100% read-only without sudo. Enable Active Charge Limiting in Settings (⌘,) to unlock SMC probe & hardware controls.")
+                                Text(L10n.tr("All monitoring, scoring, and diagnostics run 100% read-only without sudo. Enable Active Charge Limiting in Settings (⌘,) to unlock SMC probe & hardware controls."))
                                     .font(.caption)
                                     .foregroundStyle(.secondary)
                                 Spacer()
-                                Button("Read-Only SMC Probe") {
+                                Button(L10n.tr("Read-Only SMC Probe")) {
                                     Task {
                                         let caps = await monitor.chargeLimiter.probeHelperAsync(privileged: false)
                                         probeStatusText = caps.summary
@@ -467,10 +467,10 @@ struct OverviewScoreView: View {
 
                 // 6. Cable & Power Match Summary + Adapter Identity & Protocol Details
                 HStack(alignment: .top, spacing: 12) {
-                    InstrumentSection("Cable & Power Match", trailing: monitor.cableAdvice.cableTier, helpTerm: .emarker) {
+                    InstrumentSection(L10n.tr("Cable & Power Match"), trailing: monitor.cableAdvice.cableTier, helpTerm: .emarker) {
                         VStack(alignment: .leading, spacing: 6) {
-                            KeyValueRow("Power Match", monitor.cableAdvice.specHonestyStatus)
-                            KeyValueRow("Plug Orientation", monitor.cableAdvice.orientation, helpTerm: .orientation)
+                            KeyValueRow(L10n.tr("Power Match"), monitor.cableAdvice.specHonestyStatus)
+                            KeyValueRow(L10n.tr("Plug Orientation"), monitor.cableAdvice.orientation, helpTerm: .orientation)
                             ForEach(monitor.cableAdvice.findings, id: \.self) { finding in
                                 Text("• \(finding)")
                                     .font(.caption)
@@ -527,30 +527,30 @@ struct OverviewScoreView: View {
                         }()
 
                         InstrumentSection(
-                            "Adapter Identity & Protocol Metadata",
-                            trailing: ad.sharedSource ? "Shared Multi-Port" : "Dedicated Source"
+                            L10n.tr("Adapter Identity & Protocol Metadata"),
+                            trailing: ad.sharedSource ? L10n.tr("Shared Multi-Port") : L10n.tr("Dedicated Source")
                         ) {
                             VStack(alignment: .leading, spacing: 5) {
-                                KeyValueRow("Make / Manufacturer", resolvedMake)
-                                KeyValueRow("Name / Description", nameAndDesc)
+                                KeyValueRow(L10n.tr("Make / Manufacturer"), resolvedMake)
+                                KeyValueRow(L10n.tr("Name / Description"), nameAndDesc)
                                 KeyValueRow(
-                                    "Model / Adapter ID",
+                                    L10n.tr("Model / Adapter ID"),
                                     "\(ad.model ?? "—") · \(ad.adapterID.map { "\($0) (0x\(String($0, radix: 16, uppercase: true)))" } ?? "—")"
                                 )
                                 if ad.fwVersion != nil || ad.hwVersion != nil {
                                     KeyValueRow(
-                                        "Firmware / Hardware Rev",
+                                        L10n.tr("Firmware / Hardware Rev"),
                                         "FW \(ad.fwVersion ?? "—") · HW \(ad.hwVersion ?? "—")"
                                     )
                                 }
                                 if ad.adapterPowerTier != nil || ad.pmuConfigurationMa != nil {
                                     KeyValueRow(
-                                        "Power Tier / PMU Config",
+                                        L10n.tr("Power Tier / PMU Config"),
                                         "\(ad.adapterPowerTier.map { "Tier \($0)" } ?? "—") · \(ad.pmuConfigurationMa.map { "\($0) mA" } ?? "—")"
                                     )
                                 }
                                 HStack(alignment: .firstTextBaseline, spacing: 6) {
-                                    Text("Serial Number")
+                                    Text(L10n.tr("Serial Number"))
                                         .font(.subheadline)
                                         .foregroundStyle(.secondary)
                                     Spacer(minLength: 8)
@@ -566,23 +566,23 @@ struct OverviewScoreView: View {
                                                 .foregroundStyle(.secondary)
                                         }
                                         .buttonStyle(.plain)
-                                        .help(revealSerialLocally ? "Mask serial number" : "Reveal serial number locally")
+                                        .help(revealSerialLocally ? L10n.tr("Mask serial number") : L10n.tr("Reveal serial number locally"))
                                     }
                                 }
-                                KeyValueRow("USB-PD VID / PID", vidPidDisplay)
+                                KeyValueRow(L10n.tr("USB-PD VID / PID"), vidPidDisplay)
                                 KeyValueRow(
-                                    "PD Spec Rev / DRP",
-                                    "\(activeFed.map { $0.pdSpecRevision > 0 ? "PD \($0.pdSpecRevision + 1).0" : "—" } ?? "—") · \(activeFed?.dualRolePower == true ? "DRP (Hub/Bank)" : "Dedicated Source")",
+                                    L10n.tr("PD Spec Rev / DRP"),
+                                    "\(activeFed.map { $0.pdSpecRevision > 0 ? "PD \($0.pdSpecRevision + 1).0" : "—" } ?? "—") · \(activeFed?.dualRolePower == true ? L10n.tr("DRP (Hub/Bank)") : L10n.tr("Dedicated Source"))",
                                     helpTerm: .drp
                                 )
                                 KeyValueRow(
-                                    "Shared Multi-Port",
-                                    ad.sharedSource ? "Yes (Dynamic Split)" : "No",
+                                    L10n.tr("Shared Multi-Port"),
+                                    ad.sharedSource ? L10n.tr("Yes (Dynamic Split)") : L10n.tr("No"),
                                     tint: ad.sharedSource ? .orange : .green,
                                     helpTerm: .sharedSource
                                 )
                                 if ad.isWireless {
-                                    KeyValueRow("Power Delivery Mode", "Wireless", tint: .accentColor)
+                                    KeyValueRow(L10n.tr("Power Delivery Mode"), L10n.tr("Wireless"), tint: .accentColor)
                                 }
                                 if !ad.usbHvcMenu.isEmpty {
                                     let activeIdx = ad.usbHvcIndex
@@ -590,7 +590,7 @@ struct OverviewScoreView: View {
                                         let mark = (activeIdx == item.index) ? "★" : ""
                                         return String(format: "%@%.0fV/%.2fA", mark, Double(item.maxVoltageMv) / 1000.0, Double(item.maxCurrentMa) / 1000.0)
                                     }.joined(separator: ", ")
-                                    KeyValueRow("HVC Voltage Ladder", menuSummary)
+                                    KeyValueRow(L10n.tr("HVC Voltage Ladder"), menuSummary)
                                 }
                             }
                         }
@@ -599,10 +599,10 @@ struct OverviewScoreView: View {
 
                 // 7. Full-Row Clickable Expandable 5-Axis Charger Quality Scorecard
                 InstrumentSection(
-                    "Charger Score Breakdown",
+                    L10n.tr("Charger Score Breakdown"),
                     trailing: snap.isExternalConnected
-                        ? "\(monitor.score.totalScore)/100 · Grade \(monitor.score.grade.rawValue) · \(monitor.score.verificationStatus.rawValue)"
-                        : "On Battery — Connect Charger to Score",
+                        ? L10n.tr("%d/100 · Grade %@ · %@", monitor.score.totalScore, monitor.score.grade.rawValue, monitor.score.verificationStatus.localizedLabel)
+                        : L10n.tr("On Battery — Connect Charger to Score"),
                     helpTerm: .scoreScope
                 ) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -680,8 +680,8 @@ struct OverviewScoreView: View {
 
     private func formatETA(_ mins: Int?) -> String {
         guard let m = mins else { return "—" }
-        if m == 0 { return "Reached" }
-        if m < 60 { return "\(m) min" }
+        if m == 0 { return L10n.tr("Reached") }
+        if m < 60 { return L10n.tr("%d min", m) }
         return "\(m / 60)h \(m % 60)m"
     }
 

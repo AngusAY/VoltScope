@@ -6,6 +6,10 @@ public enum TelemetryEventCategory: String, Sendable, Codable, CaseIterable {
     case fault = "Fault"
     case thermal = "Thermal"
     case limiter = "Limiter"
+
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
 }
 
 public struct TelemetryEvent: Sendable, Codable, Identifiable, Hashable {
@@ -61,10 +65,10 @@ public final class SessionEventTracker: @unchecked Sendable {
             let ev = TelemetryEvent(
                 timestamp: snapshot.timestamp,
                 category: .connection,
-                title: snapshot.isExternalConnected ? "Charger Connected" : "Charger Disconnected",
+                title: snapshot.isExternalConnected ? L10n.tr("Charger Connected") : L10n.tr("Charger Disconnected"),
                 detail: snapshot.isExternalConnected
-                    ? "\(snapshot.adapter?.displayTitle ?? "External Power") (\(snapshot.adapter?.watts ?? 0) W)"
-                    : "Switched to battery power (\(snapshot.battery.socMacOS)% SoC)",
+                    ? L10n.tr("%@ (%d W)", snapshot.adapter?.displayTitle ?? L10n.tr("External Power"), snapshot.adapter?.watts ?? 0)
+                    : L10n.tr("Switched to battery power (%d%% SoC)", snapshot.battery.socMacOS),
                 severity: "info"
             )
             emitted.append(ev)
@@ -76,8 +80,8 @@ public final class SessionEventTracker: @unchecked Sendable {
             let ev = TelemetryEvent(
                 timestamp: snapshot.timestamp,
                 category: .negotiation,
-                title: curWatts < prevW ? "Wattage Drop / Multi-Port Split" : "Wattage Stepped Up",
-                detail: "Negotiated power changed from \(prevW) W → \(curWatts) W.",
+                title: curWatts < prevW ? L10n.tr("Wattage Drop / Multi-Port Split") : L10n.tr("Wattage Stepped Up"),
+                detail: L10n.tr("Negotiated power changed from %d W → %d W.", prevW, curWatts),
                 severity: curWatts < prevW ? "warning" : "info"
             )
             emitted.append(ev)
@@ -89,8 +93,8 @@ public final class SessionEventTracker: @unchecked Sendable {
             let ev = TelemetryEvent(
                 timestamp: snapshot.timestamp,
                 category: .negotiation,
-                title: "USB-PD Contract Renegotiated",
-                detail: String(format: "Active RDO changed 0x%08X → 0x%08X.", prevRdo, curRdo),
+                title: L10n.tr("USB-PD Contract Renegotiated"),
+                detail: L10n.tr("Active RDO changed 0x%08X → 0x%08X.", prevRdo, curRdo),
                 severity: "info"
             )
             emitted.append(ev)
@@ -102,8 +106,8 @@ public final class SessionEventTracker: @unchecked Sendable {
             let ev = TelemetryEvent(
                 timestamp: snapshot.timestamp,
                 category: .fault,
-                title: "Port Controller Fault Counter Incremented",
-                detail: "Fault counter rose from \(prevF) → \(faults).",
+                title: L10n.tr("Port Controller Fault Counter Incremented"),
+                detail: L10n.tr("Fault counter rose from %d → %d.", prevF, faults),
                 severity: "critical"
             )
             emitted.append(ev)
@@ -115,8 +119,8 @@ public final class SessionEventTracker: @unchecked Sendable {
             let ev = TelemetryEvent(
                 timestamp: snapshot.timestamp,
                 category: .thermal,
-                title: "Thermal Pressure Changed",
-                detail: "\(prevT.rawValue) → \(snapshot.thermalPressure.rawValue)",
+                title: L10n.tr("Thermal Pressure Changed"),
+                detail: "\(L10n.tr(prevT.rawValue)) → \(L10n.tr(snapshot.thermalPressure.rawValue))",
                 severity: sev
             )
             emitted.append(ev)

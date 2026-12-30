@@ -46,10 +46,10 @@ struct LiveTelemetryView: View {
             VStack(alignment: .leading, spacing: 14) {
                 // 0. Oscilloscope Capture Control Bar
                 HStack(spacing: 10) {
-                    Picker("Window", selection: $windowSeconds) {
-                        Text("1 min").tag(60.0)
-                        Text("3 min").tag(180.0)
-                        Text("All (\(monitor.history.count) pts)").tag(0.0)
+                    Picker(L10n.tr("Window"), selection: $windowSeconds) {
+                        Text(L10n.tr("1 min")).tag(60.0)
+                        Text(L10n.tr("3 min")).tag(180.0)
+                        Text(L10n.tr("All (%d pts)", monitor.history.count)).tag(0.0)
                     }
                     .labelsHidden()
                     .pickerStyle(.segmented)
@@ -59,9 +59,9 @@ struct LiveTelemetryView: View {
 
                     Button {
                         monitor.isHistoryPaused.toggle()
-                        monitor.showToast(monitor.isHistoryPaused ? "Chart paused" : "Chart resumed")
+                        monitor.showToast(monitor.isHistoryPaused ? L10n.tr("Chart paused") : L10n.tr("Chart resumed"))
                     } label: {
-                        Label(monitor.isHistoryPaused ? "Resume" : "Pause", systemImage: monitor.isHistoryPaused ? "play.fill" : "pause.fill")
+                        Label(monitor.isHistoryPaused ? L10n.tr("Resume") : L10n.tr("Pause"), systemImage: monitor.isHistoryPaused ? "play.fill" : "pause.fill")
                     }
 
                     Button {
@@ -72,7 +72,7 @@ struct LiveTelemetryView: View {
                         }
                     } label: {
                         Label(
-                            monitor.isRecordingSession ? "Stop (\(monitor.recordedPoints.count))" : "Record",
+                            monitor.isRecordingSession ? L10n.tr("Stop (%d)", monitor.recordedPoints.count) : L10n.tr("Record"),
                             systemImage: monitor.isRecordingSession ? "stop.circle.fill" : "record.circle"
                         )
                         .foregroundStyle(monitor.isRecordingSession ? .red : .primary)
@@ -83,9 +83,9 @@ struct LiveTelemetryView: View {
                             defaultFilename: "voltscope-telemetry.csv",
                             content: monitor.recordedPoints.isEmpty ? monitor.exportHistoryCSV() : monitor.exportRecordedSessionCSV()
                         )
-                        monitor.showToast("Exported telemetry CSV")
+                        monitor.showToast(L10n.tr("Exported telemetry CSV"))
                     } label: {
-                        Label("Export CSV", systemImage: "square.and.arrow.up")
+                        Label(L10n.tr("Export CSV"), systemImage: "square.and.arrow.up")
                     }
                     .disabled(monitor.history.isEmpty && monitor.recordedPoints.isEmpty)
 
@@ -94,17 +94,17 @@ struct LiveTelemetryView: View {
                             defaultFilename: "voltscope-bench-report.md",
                             content: monitor.exportRecordedBenchReportMarkdown()
                         )
-                        monitor.showToast("Exported bench report")
+                        monitor.showToast(L10n.tr("Exported bench report"))
                     } label: {
-                        Label("Bench Report", systemImage: "doc.text")
+                        Label(L10n.tr("Bench Report"), systemImage: "doc.text")
                     }
                     .disabled(monitor.history.isEmpty && monitor.recordedPoints.isEmpty)
 
                     Button {
                         monitor.clearHistory()
-                        monitor.showToast("Cleared chart history")
+                        monitor.showToast(L10n.tr("Cleared chart history"))
                     } label: {
-                        Label("Clear", systemImage: "trash")
+                        Label(L10n.tr("Clear"), systemImage: "trash")
                     }
                 }
                 .controlSize(.small)
@@ -134,26 +134,26 @@ struct LiveTelemetryView: View {
                     let liveStageV = (snap.isExternalConnected && (snap.telemetry.chargingVoltageMv ?? 0) > 0) ? snap.telemetry.chargingVoltageMv : nil
                     let liveStageA = (snap.isExternalConnected && (snap.telemetry.chargingCurrentMa ?? 0) > 0) ? snap.telemetry.chargingCurrentMa : nil
                     MetricCell(
-                        "Mac Stage Eff.",
+                        L10n.tr("Mac Stage Eff."),
                         value: liveEff.map { String(format: "%.1f%%", $0) } ?? "—",
                         detail: liveAccumEff.map { String(format: "Accum %.1f%%", $0) }
                             ?? ((snap.isExternalConnected && (snap.telemetry.adapterEfficiencyLossMw ?? 0) > 0)
                                 ? String(format: "Loss %.1f W", Double(snap.telemetry.adapterEfficiencyLossMw!) / 1000.0)
-                                : (snap.isExternalConnected ? "Not reported" : "On Battery")),
+                                : (snap.isExternalConnected ? L10n.tr("Not reported") : L10n.tr("On Battery"))),
                         tint: (liveEff ?? 90) < 80 ? .orange : (liveEff != nil ? .green : .secondary),
                         helpTerm: .chargerEfficiency
                     )
                     Divider()
                     MetricCell(
-                        "Charger Output Stage",
+                        L10n.tr("Charger Output Stage"),
                         value: liveStageV.map { String(format: "%.2f V", Double($0) / 1000.0) } ?? "—",
-                        detail: liveStageA.map { String(format: "%.2f A to pack", Double($0) / 1000.0) }
-                            ?? (snap.isExternalConnected ? "Not reported" : "On Battery")
+                        detail: liveStageA.map { L10n.tr("%.2f A to pack", Double($0) / 1000.0) }
+                            ?? (snap.isExternalConnected ? L10n.tr("Not reported") : L10n.tr("On Battery"))
                     )
                     Divider()
                     MetricCell(
-                        "Hardware Flags",
-                        value: hwReasons.isEmpty && snap.chargerHealth.resetCounter == 0 ? "Clean" : "\(hwReasons.count) Flag(s)",
+                        L10n.tr("Hardware Flags"),
+                        value: hwReasons.isEmpty && snap.chargerHealth.resetCounter == 0 ? L10n.tr("Clean") : L10n.tr("%d Flag(s)", hwReasons.count),
                         detail: snap.chargerHealth.resetCounter > 0
                             ? "Resets: \(snap.chargerHealth.resetCounter) · ThermLim: \(snap.chargerHealth.timeChargingThermallyLimitedSec)s"
                             : (snap.chargerHealth.timeChargingThermallyLimitedSec > 0
@@ -187,27 +187,27 @@ struct LiveTelemetryView: View {
 
                 // 1. 30s Load & Voltage-Sag Stress Test + Passive Sustained Watch Panel
                 InstrumentSection(
-                    "Load & Stability Tests",
+                    L10n.tr("Load & Stability Tests"),
                     trailing: monitor.isStressTesting
-                        ? String(format: "%@ · %.0f%%", monitor.stressPhaseLabel.isEmpty ? "Running" : monitor.stressPhaseLabel, monitor.stressProgress * 100)
+                        ? String(format: "%@ · %.0f%%", monitor.stressPhaseLabel.isEmpty ? L10n.tr("Running") : monitor.stressPhaseLabel, monitor.stressProgress * 100)
                         : (monitor.isSustainedWatching
-                            ? String(format: "Sustained Watch · %.0f%%", monitor.sustainedWatchProgress * 100)
+                            ? L10n.tr("Sustained Watch · %.0f%%", monitor.sustainedWatchProgress * 100)
                             : nil),
                     helpTerm: .droop
                 ) {
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 10) {
                             if monitor.isStressTesting {
-                                StatusBadge(text: monitor.stressPhaseLabel.isEmpty ? "Running" : monitor.stressPhaseLabel, color: .accentColor)
+                                StatusBadge(text: monitor.stressPhaseLabel.isEmpty ? L10n.tr("Running") : monitor.stressPhaseLabel, color: .accentColor)
                                 ProgressView(value: monitor.stressProgress)
                                     .frame(maxWidth: 180)
-                                Button("Cancel") {
+                                Button(L10n.tr("Cancel")) {
                                     monitor.cancelStressTest()
-                                    monitor.showToast("Stress test cancelled")
+                                    monitor.showToast(L10n.tr("Stress test cancelled"))
                                 }
                                 .controlSize(.small)
                             } else {
-                                Button("Run 30s Stress Test (⌘T)") {
+                                Button(L10n.tr("Run 30s Stress Test (⌘T)")) {
                                     monitor.startStressTest(durationSeconds: 30)
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -219,21 +219,21 @@ struct LiveTelemetryView: View {
 
                             if monitor.isSustainedWatching {
                                 StatusBadge(
-                                    text: String(format: "Watching %dm (%.0f%%)", monitor.sustainedWatchTargetMinutes, monitor.sustainedWatchProgress * 100),
+                                    text: L10n.tr("Watching %dm (%.0f%%)", monitor.sustainedWatchTargetMinutes, monitor.sustainedWatchProgress * 100),
                                     color: .green
                                 )
-                                Button("Stop Watch") {
+                                Button(L10n.tr("Stop Watch")) {
                                     monitor.cancelSustainedWatch()
                                 }
                                 .controlSize(.small)
                             } else {
-                                Button("5m Sustained Watch") {
+                                Button(L10n.tr("5m Sustained Watch")) {
                                     monitor.startSustainedWatch(durationMinutes: 5)
                                 }
                                 .controlSize(.small)
                                 .disabled(!monitor.snapshot.isExternalConnected)
 
-                                Button("15m Watch") {
+                                Button(L10n.tr("15m Watch")) {
                                     monitor.startSustainedWatch(durationMinutes: 15)
                                 }
                                 .controlSize(.small)
@@ -244,8 +244,8 @@ struct LiveTelemetryView: View {
 
                         Text(
                             monitor.snapshot.isExternalConnected
-                                ? "30s Stress Test applies a safe P-core load (auto-aborts ≥43°C) to measure OLS VBUS droop & cable+source R_eff (mΩ). Sustained Watch passively tracks wattage drops, VBUS drift, and resets over 5–15 min to catch charger-brick thermal throttling."
-                                : "Connect an external charger to run the voltage-sag stress test or sustained thermal watch."
+                                ? L10n.tr("30s Stress Test applies a safe P-core load (auto-aborts ≥43°C) to measure OLS VBUS droop & cable+source R_eff (mΩ). Sustained Watch passively tracks wattage drops, VBUS drift, and resets over 5–15 min to catch charger-brick thermal throttling.")
+                                : L10n.tr("Connect an external charger to run the voltage-sag stress test or sustained thermal watch.")
                         )
                         .font(.caption)
                         .foregroundStyle(.secondary)

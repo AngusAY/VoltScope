@@ -46,19 +46,19 @@ struct PDOCapabilitiesView: View {
                 // Port Controller Picker
                 VStack(alignment: .leading, spacing: 8) {
                     HStack(spacing: 8) {
-                        ExplainedLabel("USB-PD Source Capabilities (32-Bit PDO / APDO & Active RDO)", term: .pdo, font: .headline)
+                        ExplainedLabel(L10n.tr("USB-PD Source Capabilities (32-Bit PDO / APDO & Active RDO)"), term: .pdo, font: .headline)
                         Spacer()
                         HStack(spacing: 10) {
                             ExplainedLabel("PPS", term: .pps, font: .caption)
                             ExplainedLabel("AVS", term: .avs, font: .caption)
                             ExplainedLabel("EPR", term: .epr, font: .caption)
-                            ExplainedLabel("Unconstrained", term: .unconstrained, font: .caption)
+                            ExplainedLabel(L10n.tr("Unconstrained"), term: .unconstrained, font: .caption)
                             ExplainedLabel("DRP", term: .drp, font: .caption)
                         }
                         .foregroundStyle(.secondary)
                     }
                     if !monitor.snapshot.portControllers.isEmpty {
-                        Picker("Port Controller", selection: $selectedPortIndex) {
+                        Picker(L10n.tr("Port Controller"), selection: $selectedPortIndex) {
                             ForEach(monitor.snapshot.portControllers) { pc in
                                 Text(portDisplayLabel(for: pc))
                                     .tag(pc.portIndex)
@@ -74,11 +74,11 @@ struct PDOCapabilitiesView: View {
                 let isLivePort = monitor.snapshot.isPortControllerLive(pc.portIndex)
                 HStack(spacing: 8) {
                     StatusBadge(
-                        text: isLivePort ? "Live Active Port" : "Last Cached Port Data (Currently Unplugged)",
+                        text: isLivePort ? L10n.tr("Live Active Port") : L10n.tr("Last Cached Port Data (Currently Unplugged)"),
                         color: isLivePort ? .green : .secondary
                     )
                     if !isLivePort {
-                        Text("macOS retains the last charger's PDO table per port after unplugging.")
+                        Text(L10n.tr("macOS retains the last charger's PDO table per port after unplugging."))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
@@ -88,23 +88,23 @@ struct PDOCapabilitiesView: View {
                 // Active RDO strip
                 if let rdo = pc.activeContractRdo {
                     InstrumentReadoutStrip {
-                        MetricCell(isLivePort ? "Active Contract RDO" : "Last Cached RDO", value: rdo.rawHex, detail: "Object Position #\(rdo.objectPosition)", tint: isLivePort ? .accentColor : .secondary, helpTerm: .rdo)
+                        MetricCell(isLivePort ? L10n.tr("Active Contract RDO") : L10n.tr("Last Cached RDO"), value: rdo.rawHex, detail: L10n.tr("Object Position #%d", rdo.objectPosition), tint: isLivePort ? .accentColor : .secondary, helpTerm: .rdo)
                         Divider()
                         MetricCell(
-                            "Operating Voltage",
+                            L10n.tr("Operating Voltage"),
                             value: rdo.operatingVoltageV.map { String(format: "%.2f V", $0) } ?? "—"
                         )
                         Divider()
                         MetricCell(
-                            "Operating Current",
+                            L10n.tr("Operating Current"),
                             value: rdo.operatingCurrentA.map { String(format: "%.2f A", $0) } ?? "—",
-                            detail: rdo.maxCurrentA.map { String(format: "Max %.2f A", $0) }
+                            detail: rdo.maxCurrentA.map { L10n.tr("Max %.2f A", $0) }
                         )
                         Divider()
                         MetricCell(
-                            "Negotiated Power",
+                            L10n.tr("Negotiated Power"),
                             value: rdo.operatingPowerW.map { String(format: "%.1f W", $0) } ?? "—",
-                            detail: !isLivePort ? "Cached" : (rdo.capabilityMismatch ? "Capability Mismatch!" : "Contract Valid"),
+                            detail: !isLivePort ? L10n.tr("Cached") : (rdo.capabilityMismatch ? L10n.tr("Capability Mismatch!") : L10n.tr("Contract Valid")),
                             tint: !isLivePort ? .secondary : (rdo.capabilityMismatch ? .red : .green)
                         )
                     }
@@ -126,41 +126,41 @@ struct PDOCapabilitiesView: View {
                     }
                     .width(min: 36, ideal: 44, max: 56)
 
-                    TableColumn("Type") { pdo in
+                    TableColumn(L10n.tr("Type")) { pdo in
                         Text(pdo.supplyType.rawValue)
                             .fontWeight(pdo.isProgrammable ? .semibold : .regular)
                             .foregroundStyle(pdo.isEPR ? Color.accentColor : .primary)
                     }
                     .width(min: 70, ideal: 88)
 
-                    TableColumn("Voltage") { pdo in
+                    TableColumn(L10n.tr("Voltage")) { pdo in
                         Text(pdo.voltageLabel)
                             .font(.system(.body, design: .monospaced))
                             .monospacedDigit()
                     }
                     .width(min: 95, ideal: 115)
 
-                    TableColumn("Max Current") { pdo in
+                    TableColumn(L10n.tr("Max Current")) { pdo in
                         Text(String(format: "%.2f A", pdo.maxCurrentA))
                             .font(.system(.body, design: .monospaced))
                             .monospacedDigit()
                     }
                     .width(min: 75, ideal: 90)
 
-                    TableColumn("Max Power") { pdo in
+                    TableColumn(L10n.tr("Max Power")) { pdo in
                         Text(String(format: "%.1f W", pdo.maxWatts))
                             .font(.system(.body, design: .monospaced).weight(.semibold))
                             .monospacedDigit()
                     }
                     .width(min: 75, ideal: 90)
 
-                    TableColumn("Flags / Range") { pdo in
+                    TableColumn(L10n.tr("Flags / Range")) { pdo in
                         Text(flagsLabel(for: pdo))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
 
-                    TableColumn("Raw 32-Bit Hex") { pdo in
+                    TableColumn(L10n.tr("Raw 32-Bit Hex")) { pdo in
                         Text(pdo.rawHex)
                             .font(.system(.body, design: .monospaced))
                             .foregroundStyle(.secondary)
@@ -171,33 +171,33 @@ struct PDOCapabilitiesView: View {
                 .frame(minHeight: 190, maxHeight: 260)
                 .contextMenu(forSelectionType: String.self) { ids in
                     if let id = ids.first, let pdo = pc.decodedPDOs.first(where: { $0.id == id }) {
-                        Button("Copy Raw Hex (\(pdo.rawHex))") {
+                        Button(L10n.tr("Copy Raw Hex (%@)", pdo.rawHex)) {
                             AlertAndLaunchManager.shared.copyToClipboard(pdo.rawHex)
-                            monitor.showToast("Copied \(pdo.rawHex)")
+                            monitor.showToast(L10n.tr("Copied %@", pdo.rawHex))
                         }
-                        Button("Copy PDO Summary") {
+                        Button(L10n.tr("Copy PDO Summary")) {
                             AlertAndLaunchManager.shared.copyToClipboard("#\(pdo.position) \(pdo.rawHex) — \(pdo.summary)")
-                            monitor.showToast("Copied PDO #\(pdo.position) summary")
+                            monitor.showToast(L10n.tr("Copied PDO #%d summary", pdo.position))
                         }
                     }
                 }
             } else {
                 ContentUnavailableView(
-                    "No USB-PD Capabilities Reported",
+                    L10n.tr("No USB-PD Capabilities Reported"),
                     systemImage: "bolt.slash",
-                    description: Text("Connect a USB-PD or MagSafe 3 charger to inspect advertised 32-bit PDO/APDO objects.")
+                    description: Text(L10n.tr("Connect a USB-PD or MagSafe 3 charger to inspect advertised 32-bit PDO/APDO objects."))
                 )
                 .frame(height: 180)
             }
 
             // Device Compatibility Matrix (dynamically bound to the selected port controller + inline custom devices)
             InstrumentSection(
-                "What Else Can This Port's Charger Power?",
-                trailing: "\(selectedCompatibility.count) devices (\(monitor.customDevices.count) custom)"
+                L10n.tr("What Else Can This Port's Charger Power?"),
+                trailing: L10n.tr("%d devices (%d custom)", selectedCompatibility.count, monitor.customDevices.count)
             ) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 8) {
-                        Button(showAddDeviceForm ? "Hide Add Device" : "+ Add Custom Device") {
+                        Button(showAddDeviceForm ? L10n.tr("Hide Add Device") : L10n.tr("+ Add Custom Device")) {
                             withAnimation(.easeInOut(duration: 0.15)) {
                                 showAddDeviceForm.toggle()
                             }
@@ -318,22 +318,24 @@ struct PDOCapabilitiesView: View {
                     }
 
                     Table(selectedCompatibility) {
-                        TableColumn("Device") { item in
+                        TableColumn(L10n.tr("Device")) { item in
                             Text(item.deviceName).fontWeight(.medium)
                         }
                         .width(min: 170, ideal: 210)
-                        TableColumn("Category", value: \.category)
-                            .width(min: 70, ideal: 80)
-                        TableColumn("Required Profile") { item in
+                        TableColumn(L10n.tr("Category")) { item in
+                            Text(item.localizedCategory)
+                        }
+                        .width(min: 70, ideal: 80)
+                        TableColumn(L10n.tr("Required Profile")) { item in
                             Text(item.requiredProfile)
                                 .font(.system(.caption, design: .monospaced))
                         }
                         .width(min: 150, ideal: 190)
-                        TableColumn("Verdict") { item in
-                            StatusBadge(text: item.verdict, color: verdictColor(item.verdict))
+                        TableColumn(L10n.tr("Verdict")) { item in
+                            StatusBadge(text: item.localizedVerdict, color: verdictColor(item.verdict))
                         }
                         .width(min: 105, ideal: 118)
-                        TableColumn("Notes") { item in
+                        TableColumn(L10n.tr("Notes")) { item in
                             Text(item.detail).font(.caption).foregroundStyle(.secondary)
                         }
                     }

@@ -18,11 +18,11 @@ public enum CablePortAdvisor {
     ) -> CableAdvice {
         guard snapshot.isExternalConnected else {
             return CableAdvice(
-                cableTier: "No Cable Active",
+                cableTier: L10n.tr("No Cable Active"),
                 estimatedCurrentRatingA: nil,
                 isBottlenecked: false,
                 orientation: "—",
-                specHonestyStatus: "Connect a charger to inspect cable & spec honesty.",
+                specHonestyStatus: L10n.tr("Connect a charger to inspect cable & spec honesty."),
                 findings: []
             )
         }
@@ -54,57 +54,57 @@ public enum CablePortAdvisor {
         var bottlenecked = false
 
         if port?.portType == "MagSafe 3" || snapshot.adapter?.familyCode == 0xE000400C {
-            cableTier = maxVoltageV >= 27.5 ? "MagSafe 3 EPR (140W)" : "MagSafe 3 (Up to 140W)"
+            cableTier = maxVoltageV >= 27.5 ? L10n.tr("MagSafe 3 EPR (140W)") : L10n.tr("MagSafe 3 (Up to 140W)")
             ratingA = 5
-            findings.append("MagSafe 3 magnetic cable detected.")
+            findings.append(L10n.tr("MagSafe 3 magnetic cable detected."))
         } else if let marker = matchedMarker, marker.hasEMarker {
             ratingA = marker.maxCurrentA
             if marker.maxWatts >= 240 || marker.maxVoltageV >= 50 {
-                cableTier = "240W EPR eMarked USB-C (\(marker.maxCurrentA)A)"
+                cableTier = L10n.tr("240W EPR eMarked USB-C (%dA)", marker.maxCurrentA)
             } else if marker.maxCurrentA >= 5 {
-                cableTier = "\(marker.maxWatts)W eMarked USB-C (5A)"
+                cableTier = L10n.tr("%dW eMarked USB-C (5A)", marker.maxWatts)
             } else {
-                cableTier = "\(marker.maxWatts)W eMarked USB-C (\(marker.maxCurrentA)A)"
+                cableTier = L10n.tr("%dW eMarked USB-C (%dA)", marker.maxWatts, marker.maxCurrentA)
             }
             let vendorNote = marker.vendorName.map { " · \($0)" } ?? ""
-            findings.append("SOP' eMarker verified: \(marker.maxWatts)W (\(marker.maxVoltageV)V/\(marker.maxCurrentA)A), \(marker.ratedSpeedLabel)\(vendorNote).")
+            findings.append(L10n.tr("SOP' eMarker verified: %dW (%dV/%dA), %@%@.", marker.maxWatts, marker.maxVoltageV, marker.maxCurrentA, marker.ratedSpeedLabel, vendorNote))
             if marker.isUSBIFCertified {
-                findings.append("USB-IF XID certification present.")
+                findings.append(L10n.tr("USB-IF XID certification present."))
             }
             if marker.maxCurrentA < 5 && snapshot.macProfile.fastChargeTargetWatts >= 90 {
                 bottlenecked = true
-                findings.append("eMarker limits cable to \(marker.maxCurrentA)A (\(marker.maxWatts)W). Use a 5A 100W/240W cable for full fast-charge speed.")
+                findings.append(L10n.tr("eMarker limits cable to %dA (%dW). Use a 5A 100W/240W cable for full fast-charge speed.", marker.maxCurrentA, marker.maxWatts))
             } else if marker.maxCurrentA >= 5 && maxCurrentA > 0 && maxCurrentA <= 3.1 && Double(snapshot.adapter?.watts ?? 0) <= 65 {
-                findings.append("Cable supports \(marker.maxWatts)W (5A); current \(snapshot.adapter?.watts ?? 0)W cap is from the charger/port, not the cable.")
+                findings.append(L10n.tr("Cable supports %dW (5A); current %dW cap is from the charger/port, not the cable.", marker.maxWatts, snapshot.adapter?.watts ?? 0))
             }
         } else if maxVoltageV >= 27.5 {
-            cableTier = "240W EPR eMarked USB-C (5A)"
+            cableTier = L10n.tr("240W EPR eMarked USB-C (5A)")
             ratingA = 5
-            findings.append("Extended Power Range (>20V) negotiated — 240W EPR cable verified.")
+            findings.append(L10n.tr("Extended Power Range (>20V) negotiated — 240W EPR cable verified."))
         } else if maxCurrentA > 3.1 {
-            cableTier = "100W+ eMarked USB-C (5A)"
+            cableTier = L10n.tr("100W+ eMarked USB-C (5A)")
             ratingA = 5
-            findings.append(String(format: "5A eMarker active (%.2f A negotiated).", maxCurrentA))
+            findings.append(L10n.tr("5A eMarker active (%.2f A negotiated).", maxCurrentA))
         } else if maxCurrentA > 0 {
-            cableTier = "60W Standard USB-C (3A)"
+            cableTier = L10n.tr("60W Standard USB-C (3A)")
             ratingA = 3
             if snapshot.macProfile.fastChargeTargetWatts >= 90 {
                 bottlenecked = true
-                findings.append("Limited to 3A (60W max at 20V). Upgrade to a 5A 100W/240W eMarked cable for full speed.")
+                findings.append(L10n.tr("Limited to 3A (60W max at 20V). Upgrade to a 5A 100W/240W eMarked cable for full speed."))
             }
         } else {
-            cableTier = "Unknown Cable"
+            cableTier = L10n.tr("Unknown Cable")
             ratingA = nil
         }
 
         if port?.activeCable == true || matchedMarker?.isActiveCable == true {
-            findings.append("Active / signal-conditioned cable reported.")
+            findings.append(L10n.tr("Active / signal-conditioned cable reported."))
         }
         if port?.opticalCable == true || matchedMarker?.isOpticalCable == true {
-            findings.append("Optical cable reported.")
+            findings.append(L10n.tr("Optical cable reported."))
         }
         if let auth = port?.authenticationStatus, !auth.isEmpty {
-            findings.append("Port authentication: \(auth)")
+            findings.append(L10n.tr("Port authentication: %@", auth))
         }
 
         // Spec-Honesty Check: distinguish normal Mac ceiling & 3A cable cap from genuine adapter mismatch
@@ -113,28 +113,28 @@ public enum CablePortAdvisor {
         let macMaxInputW = Double(snapshot.macProfile.supportsEPR140W ? 140 : max(snapshot.macProfile.fastChargeTargetWatts, 96))
         let honesty: String
         if adapterW > 0 && pdoMaxW > 0 && adapterW > pdoMaxW + 10 {
-            honesty = String(format: "Spec mismatch: Adapter reports %.0f W, but advertised PDOs max out at %.0f W.", adapterW, pdoMaxW)
+            honesty = L10n.tr("Spec mismatch: Adapter reports %.0f W, but advertised PDOs max out at %.0f W.", adapterW, pdoMaxW)
         } else if adapterW > 0 && pdoMaxW > adapterW + 10 {
             if ratingA == 3 && adapterW <= 62 {
-                honesty = String(format: "Cable-capped: Charger advertises %.0f W, but a 3A cable limits negotiation to %.0f W.", pdoMaxW, adapterW)
+                honesty = L10n.tr("Cable-capped: Charger advertises %.0f W, but a 3A cable limits negotiation to %.0f W.", pdoMaxW, adapterW)
             } else if adapterW >= Double(snapshot.macProfile.fastChargeTargetWatts) - 6 || adapterW >= macMaxInputW - 6 {
-                honesty = String(format: "Matches spec: Charger offers up to %.0f W; %@ negotiated %.0f W (Mac input limit).", pdoMaxW, snapshot.macProfile.displayName, adapterW)
+                honesty = L10n.tr("Matches spec: Charger offers up to %.0f W; %@ negotiated %.0f W (Mac input limit).", pdoMaxW, snapshot.macProfile.displayName, adapterW)
             } else if snapshot.adapter?.sharedSource == true {
-                honesty = String(format: "Shared multi-port adapter: %.0f W negotiated from %.0f W PDO ceiling (other port may be sharing power).", adapterW, pdoMaxW)
+                honesty = L10n.tr("Shared multi-port adapter: %.0f W negotiated from %.0f W PDO ceiling (other port may be sharing power).", adapterW, pdoMaxW)
             } else {
-                honesty = String(format: "Negotiated %.0f W vs %.0f W PDO ceiling (possible hub, cable cap, or thermal/port limit).", adapterW, pdoMaxW)
+                honesty = L10n.tr("Negotiated %.0f W vs %.0f W PDO ceiling (possible hub, cable cap, or thermal/port limit).", adapterW, pdoMaxW)
             }
         } else if snapshot.adapter?.sharedSource == true {
-            honesty = "Shared multi-port adapter — wattage may split when another device connects."
+            honesty = L10n.tr("Shared multi-port adapter — wattage may split when another device connects.")
         } else {
-            honesty = "Matches spec: Negotiated power aligns with advertised profiles."
+            honesty = L10n.tr("Matches spec: Negotiated power aligns with advertised profiles.")
         }
 
         return CableAdvice(
             cableTier: cableTier,
             estimatedCurrentRatingA: ratingA,
             isBottlenecked: bottlenecked,
-            orientation: port?.plugOrientation ?? "Not reported",
+            orientation: port?.plugOrientation ?? L10n.tr("Not reported"),
             specHonestyStatus: honesty,
             findings: findings
         )
@@ -150,6 +150,14 @@ public struct DeviceCompatibilityEntry: Sendable, Codable, Identifiable, Hashabl
     public let requiredProfile: String
     public let verdict: String // "Fast Charge", "Standard", "Slow / Trickle", "Incompatible"
     public let detail: String
+
+    public var localizedVerdict: String {
+        L10n.tr(verdict)
+    }
+
+    public var localizedCategory: String {
+        L10n.tr(category)
+    }
 }
 
 public enum DeviceCompatibilityMatrix {

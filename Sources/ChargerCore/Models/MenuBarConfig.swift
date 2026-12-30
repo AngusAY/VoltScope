@@ -15,13 +15,13 @@ public enum MenuBarIconStyle: String, Sendable, Codable, CaseIterable, Identifia
 
     public var label: String {
         switch self {
-        case .batteryGauge: return "Precision Battery Gauge (0–100%)"
-        case .batteryPercentInside: return "Battery Pill with % + Charge Bolt"
-        case .radialRing: return "Radial SoC Dial"
-        case .powerSparkline: return "Live Power Oscilloscope Trace"
-        case .boltOnly: return "Bolt / Plug Icon Only"
-        case .sfSymbol: return "Dynamic SF Symbol"
-        case .none: return "None (Text Only)"
+        case .batteryGauge: return L10n.tr("Precision Battery Gauge (0–100%)")
+        case .batteryPercentInside: return L10n.tr("Battery Pill with % + Charge Bolt")
+        case .radialRing: return L10n.tr("Radial SoC Dial")
+        case .powerSparkline: return L10n.tr("Live Power Oscilloscope Trace")
+        case .boltOnly: return L10n.tr("Bolt / Plug Icon Only")
+        case .sfSymbol: return L10n.tr("Dynamic SF Symbol")
+        case .none: return L10n.tr("None (Text Only)")
         }
     }
 }
@@ -34,8 +34,8 @@ public enum MenuBarIconPosition: String, Sendable, Codable, CaseIterable, Identi
 
     public var label: String {
         switch self {
-        case .leading: return "Left of Text"
-        case .trailing: return "Right of Text"
+        case .leading: return L10n.tr("Left of Text")
+        case .trailing: return L10n.tr("Right of Text")
         }
     }
 }
@@ -53,13 +53,13 @@ public enum MenuBarMetric: String, Sendable, Codable, CaseIterable, Identifiable
 
     public var label: String {
         switch self {
-        case .watts: return "Power (Watts)"
-        case .soc: return "Battery Percentage (%)"
-        case .timeRemaining: return "Time Remaining / To Full"
-        case .voltageCurrent: return "Voltage & Current (VBUS / IBUS)"
-        case .temperature: return "Battery Temperature (°C)"
-        case .grade: return "Charger Grade (AC Only)"
-        case .fanRPM: return "Cooling Fan Speed (RPM)"
+        case .watts: return L10n.tr("Power (Watts)")
+        case .soc: return L10n.tr("Battery Percentage (%)")
+        case .timeRemaining: return L10n.tr("Time Remaining / To Full")
+        case .voltageCurrent: return L10n.tr("Voltage & Current (VBUS / IBUS)")
+        case .temperature: return L10n.tr("Battery Temperature (°C)")
+        case .grade: return L10n.tr("Charger Grade (AC Only)")
+        case .fanRPM: return L10n.tr("Cooling Fan Speed (RPM)")
         }
     }
 }
@@ -74,10 +74,10 @@ public enum MenuBarPowerMode: String, Sendable, Codable, CaseIterable, Identifia
 
     public var label: String {
         switch self {
-        case .auto: return "Auto (Input W on AC · Load W on Battery)"
-        case .netBattery: return "Net Battery Flow (+Charge / -Drain)"
-        case .dcIn: return "Wall / DC-In Watts"
-        case .systemLoad: return "Total System Load Watts"
+        case .auto: return L10n.tr("Auto (Input W on AC · Load W on Battery)")
+        case .netBattery: return L10n.tr("Net Battery Flow (+Charge / -Drain)")
+        case .dcIn: return L10n.tr("Wall / DC-In Watts")
+        case .systemLoad: return L10n.tr("Total System Load Watts")
         }
     }
 }
@@ -92,10 +92,10 @@ public enum MenuBarSeparator: String, Sendable, Codable, CaseIterable, Identifia
 
     public var label: String {
         switch self {
-        case .space: return "Space"
-        case .dot: return "Middle Dot (·)"
-        case .pipe: return "Pipe (|)"
-        case .slash: return "Slash (/)"
+        case .space: return L10n.tr("Space")
+        case .dot: return L10n.tr("Middle Dot (·)")
+        case .pipe: return L10n.tr("Pipe (|)")
+        case .slash: return L10n.tr("Slash (/)")
         }
     }
 
@@ -118,9 +118,9 @@ public enum MenuBarLayoutStyle: String, Sendable, Codable, CaseIterable, Identif
 
     public var label: String {
         switch self {
-        case .singleLine: return "Single Line"
-        case .stacked: return "Compact 2-Line Stacked"
-        case .tagged: return "Tagged Bench Readout (IN / BAT)"
+        case .singleLine: return L10n.tr("Single Line")
+        case .stacked: return L10n.tr("Compact 2-Line Stacked")
+        case .tagged: return L10n.tr("Tagged Bench Readout (IN / BAT)")
         }
     }
 }
@@ -134,9 +134,9 @@ public enum MenuBarFontSize: String, Sendable, Codable, CaseIterable, Identifiab
 
     public var label: String {
         switch self {
-        case .compact: return "Compact"
-        case .standard: return "Standard"
-        case .large: return "Large"
+        case .compact: return L10n.tr("Compact")
+        case .standard: return L10n.tr("Standard")
+        case .large: return L10n.tr("Large")
         }
     }
 
@@ -158,9 +158,9 @@ public enum MenuBarFontWeight: String, Sendable, Codable, CaseIterable, Identifi
 
     public var label: String {
         switch self {
-        case .regular: return "Regular"
-        case .medium: return "Medium"
-        case .semibold: return "Semibold"
+        case .regular: return L10n.tr("Regular")
+        case .medium: return L10n.tr("Medium")
+        case .semibold: return L10n.tr("Semibold")
         }
     }
 }
@@ -173,8 +173,8 @@ public enum MenuBarColorMode: String, Sendable, Codable, CaseIterable, Identifia
 
     public var label: String {
         switch self {
-        case .monochrome: return "System Monochrome (Adaptive)"
-        case .semantic: return "Semantic Color (Green / Orange / Red)"
+        case .monochrome: return L10n.tr("System Monochrome (Adaptive)")
+        case .semantic: return L10n.tr("Semantic Color (Green / Orange / Red)")
         }
     }
 }
@@ -250,14 +250,14 @@ public enum PopoverSectionID: String, Sendable, Codable, CaseIterable, Identifia
 
     public var label: String {
         switch self {
-        case .powerSplit: return "Live Power Flow Strip (In / Sys / Bat)"
-        case .usageHistory: return "24-Hour Usage History Chart"
-        case .powerAndTime: return "Power & Time Summary"
-        case .batteryHealth: return "Battery Health & Temperature"
-        case .powerAdapter: return "Power Adapter & Active Port"
-        case .fans: return "Cooling Fans (RPM)"
-        case .topProcesses: return "Top Processes (Est. CPU Share)"
-        case .chargeLimiter: return "Charge Limiter Quick Controls"
+        case .powerSplit: return L10n.tr("Live Power Flow Strip (In / Sys / Bat)")
+        case .usageHistory: return L10n.tr("24-Hour Usage History Chart")
+        case .powerAndTime: return L10n.tr("Power & Time Summary")
+        case .batteryHealth: return L10n.tr("Battery Health & Temperature")
+        case .powerAdapter: return L10n.tr("Power Adapter & Active Port")
+        case .fans: return L10n.tr("Cooling Fans (RPM)")
+        case .topProcesses: return L10n.tr("Top Processes (Est. CPU Share)")
+        case .chargeLimiter: return L10n.tr("Charge Limiter Quick Controls")
         }
     }
 
@@ -292,9 +292,9 @@ public enum PopoverWidthOption: String, Sendable, Codable, CaseIterable, Identif
 
     public var label: String {
         switch self {
-        case .compact: return "Compact (320 pt)"
-        case .standard: return "Standard (364 pt)"
-        case .wide: return "Wide (420 pt)"
+        case .compact: return L10n.tr("Compact (320 pt)")
+        case .standard: return L10n.tr("Standard (364 pt)")
+        case .wide: return L10n.tr("Wide (420 pt)")
         }
     }
 
@@ -315,8 +315,8 @@ public enum PopoverDensity: String, Sendable, Codable, CaseIterable, Identifiabl
 
     public var label: String {
         switch self {
-        case .compact: return "Compact"
-        case .comfortable: return "Comfortable"
+        case .compact: return L10n.tr("Compact")
+        case .comfortable: return L10n.tr("Comfortable")
         }
     }
 }
@@ -331,10 +331,10 @@ public enum PopoverHeroMetric: String, Sendable, Codable, CaseIterable, Identifi
 
     public var label: String {
         switch self {
-        case .autoPower: return "Live Power (In W on AC / Load W on Battery)"
-        case .netBattery: return "Net Battery Flow (+Charge / -Drain)"
-        case .batteryPercent: return "Battery Percentage"
-        case .timeRemaining: return "Time Remaining / To Full"
+        case .autoPower: return L10n.tr("Live Power (In W on AC / Load W on Battery)")
+        case .netBattery: return L10n.tr("Net Battery Flow (+Charge / -Drain)")
+        case .batteryPercent: return L10n.tr("Battery Percentage")
+        case .timeRemaining: return L10n.tr("Time Remaining / To Full")
         }
     }
 }

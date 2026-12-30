@@ -53,6 +53,10 @@ public enum ScoreVerificationStatus: String, Sendable, Codable, Hashable {
     case preliminary = "Preliminary (Idle)"
     case loadObserved = "Load-Observed"
     case stressVerified = "Stress-Verified"
+
+    public var localizedLabel: String {
+        L10n.tr(rawValue)
+    }
 }
 
 public struct SessionBaselineCounters: Sendable, Codable, Hashable {
@@ -88,7 +92,9 @@ public struct SessionBaselineCounters: Sendable, Codable, Hashable {
 }
 
 public struct ChargerScoreReport: Sendable, Codable, Hashable {
-    public static let defaultScopeDisclaimer = "Scores USB-PD capability, negotiation integrity, and DC regulation visible to macOS — does not test AC electrical safety, UL/ETL certification, brick temperature, or oscilloscope ripple."
+    public static var defaultScopeDisclaimer: String {
+        L10n.tr("Scores USB-PD capability, negotiation integrity, and DC regulation visible to macOS — does not test AC electrical safety, UL/ETL certification, brick temperature, or oscilloscope ripple.")
+    }
 
     public let totalScore: Int
     public let grade: ChargerGrade
@@ -364,12 +370,12 @@ public enum ChargerScorer {
         let ratio = negotiatedW / Double(targetW)
         if negotiatedW <= 0 {
             a1 = 0
-            a1Notes.append("No external power source connected.")
+            a1Notes.append(L10n.tr("No external power source connected."))
         } else {
             a1 = min(35, Int((min(ratio, 1.0) * 32.0).rounded()) + (ratio >= 1.0 ? 3 : 0))
-            a1Notes.append(String(format: "%.1f W negotiated vs %d W target (%.0f%%).", negotiatedW, targetW, ratio * 100))
+            a1Notes.append(L10n.tr("%.1f W negotiated vs %d W target (%.0f%%).", negotiatedW, targetW, ratio * 100))
             if negotiatedW < Double(snapshot.macProfile.peakLoadWatts) {
-                a1Notes.append("Below peak system load (\(snapshot.macProfile.peakLoadWatts) W) — battery may drain under heavy CPU/GPU load.")
+                a1Notes.append(L10n.tr("Below peak system load (%d W) — battery may drain under heavy CPU/GPU load.", snapshot.macProfile.peakLoadWatts))
             }
         }
 
@@ -394,16 +400,16 @@ public enum ChargerScorer {
         if has9 { a2 += 3 }
         if has15 { a2 += 3 }
         if has20 { a2 += 5 }
-        if hasEPR { a2 += 3; a2Notes.append("Supports USB-PD 3.1 EPR (>20V).") }
-        if hasProgrammable { a2 += 4; a2Notes.append("Supports programmable supply (PPS/AVS).") }
-        if unconstrained { a2 += 2; a2Notes.append("Dedicated wall power (Unconstrained Power flag set).") }
-        if let rev = fed?.pdSpecRevision, rev >= 2 { a2 += 2; a2Notes.append("PD Spec Rev \(rev + 1).0 reported.") }
+        if hasEPR { a2 += 3; a2Notes.append(L10n.tr("Supports USB-PD 3.1 EPR (>20V).")) }
+        if hasProgrammable { a2 += 4; a2Notes.append(L10n.tr("Supports programmable supply (PPS/AVS).")) }
+        if unconstrained { a2 += 2; a2Notes.append(L10n.tr("Dedicated wall power (Unconstrained Power flag set).")) }
+        if let rev = fed?.pdSpecRevision, rev >= 2 { a2 += 2; a2Notes.append(L10n.tr("PD Spec Rev %d.0 reported.", rev + 1)) }
         if pdos.isEmpty && negotiatedW > 0 {
             a2 = 10
-            a2Notes.append("Adapter reported \(Int(negotiatedW)) W without detailed PDO table.")
+            a2Notes.append(L10n.tr("Adapter reported %d W without detailed PDO table.", Int(negotiatedW)))
         }
         a2 = min(25, a2)
-        if a2Notes.isEmpty { a2Notes.append("Standard fixed-voltage PDO ladder (\(pdos.count) PDOs).") }
+        if a2Notes.isEmpty { a2Notes.append(L10n.tr("Standard fixed-voltage PDO ladder (%d PDOs).", pdos.count)) }
 
         // Axis 3: Protocol & Negotiation Integrity (15 pts)
         var a3 = 15
@@ -416,24 +422,24 @@ public enum ChargerScorer {
             let deltaOC = max(0, rawOC - baseline.portOvercurrentCount)
             if deltaFaults > 0 {
                 a3 -= min(10, deltaFaults * 3)
-                a3Notes.append("\(deltaFaults) new port controller fault(s) occurred with this charger.")
+                a3Notes.append(L10n.tr("%d new port controller fault(s) occurred with this charger.", deltaFaults))
             } else if rawFaults > 0 {
-                a3Notes.append("0 faults this session (port had \(rawFaults) prior fault(s) since boot — not penalized).")
+                a3Notes.append(L10n.tr("0 faults this session (port had %d prior fault(s) since boot — not penalized).", rawFaults))
             }
             if deltaOC > 0 {
                 a3 -= 5
-                a3Notes.append("\(deltaOC) new overcurrent event(s) occurred with this charger.")
+                a3Notes.append(L10n.tr("%d new overcurrent event(s) occurred with this charger.", deltaOC))
             } else if rawOC > 0 {
-                a3Notes.append("0 overcurrent events this session (\(rawOC) prior since boot).")
+                a3Notes.append(L10n.tr("0 overcurrent events this session (%d prior since boot).", rawOC))
             }
         } else {
             if rawFaults > 0 {
                 a3 -= min(10, rawFaults * 3)
-                a3Notes.append("\(rawFaults) boot-cumulative port controller fault(s) detected.")
+                a3Notes.append(L10n.tr("%d boot-cumulative port controller fault(s) detected.", rawFaults))
             }
             if rawOC > 0 {
                 a3 -= 5
-                a3Notes.append("Boot-cumulative overcurrent events on port (\(rawOC)).")
+                a3Notes.append(L10n.tr("Boot-cumulative overcurrent events on port (%d).", rawOC))
             }
         }
 
@@ -446,12 +452,12 @@ public enum ChargerScorer {
         let penalizingHealth = healthReasons.filter { $0.severity == "warning" || $0.severity == "critical" }
         if !penalizingHealth.isEmpty {
             a3 -= min(6, penalizingHealth.count * 3)
-            a3Notes.append("Hardware flags: \(penalizingHealth.map(\.summary).joined(separator: ", ")).")
+            a3Notes.append(L10n.tr("Hardware flags: %@.", penalizingHealth.map(\.summary).joined(separator: ", ")))
         } else if !healthReasons.isEmpty {
-            a3Notes.append("Info flags: \(healthReasons.map(\.summary).joined(separator: ", ")).")
+            a3Notes.append(L10n.tr("Info flags: %@.", healthReasons.map(\.summary).joined(separator: ", ")))
         }
         a3 = max(0, a3)
-        if a3Notes.isEmpty { a3Notes.append("Zero mismatches, hard resets, short detects, or ILIM backoffs.") }
+        if a3Notes.isEmpty { a3Notes.append(L10n.tr("Zero mismatches, hard resets, short detects, or ILIM backoffs.")) }
 
         // Axis 4: Live Electrical Quality & Stability (15 pts)
         var a4 = 15
@@ -474,20 +480,20 @@ public enum ChargerScorer {
         if let dev = stability.maxDeviationPct {
             if dev > 5.0 {
                 a4 -= 6
-                a4Notes.append(String(format: "VBUS deviated %.1f%% from nominal (>±5%% USB-PD spec).", dev))
+                a4Notes.append(L10n.tr("VBUS deviated %.1f%% from nominal (>±5%% USB-PD spec).", dev))
             } else if dev > 3.0 {
                 a4 -= 2
-                a4Notes.append(String(format: "Moderate VBUS sag/deviation (%.1f%%).", dev))
+                a4Notes.append(L10n.tr("Moderate VBUS sag/deviation (%.1f%%).", dev))
             } else {
-                a4Notes.append(String(format: "Tight VBUS regulation (±%.1f%%).", dev))
+                a4Notes.append(L10n.tr("Tight VBUS regulation (±%.1f%%).", dev))
             }
         }
         if let eff = snapshot.telemetry.chargerEfficiencyPct, eff > 0 {
             if eff < 80 {
                 a4 -= 3
-                a4Notes.append(String(format: "Lower Mac DC-DC stage efficiency (%.0f%%).", eff))
+                a4Notes.append(L10n.tr("Lower Mac DC-DC stage efficiency (%.0f%%).", eff))
             } else {
-                a4Notes.append(String(format: "Mac DC-DC stage efficiency %.0f%%.", eff))
+                a4Notes.append(L10n.tr("Mac DC-DC stage efficiency %.0f%%.", eff))
             }
         }
         let resetDelta: Int = {
@@ -498,24 +504,24 @@ public enum ChargerScorer {
         }()
         if resetDelta > 0 {
             a4 -= 4
-            a4Notes.append("Mid-session charger resets: \(resetDelta).")
+            a4Notes.append(L10n.tr("Mid-session charger resets: %d.", resetDelta))
         }
         if let stress = stressVerdict {
             if !stress.passed {
                 a4 -= 5
-                a4Notes.append("Stress test failed: \(stress.summary)")
+                a4Notes.append(L10n.tr("Stress test failed: %@", stress.summary))
             } else if stress.hasCableDropCompensation {
-                a4Notes.append(String(format: "Stress test passed with cable-drop compensation (%.1f%% max droop).", stress.voltageDroopPercent))
+                a4Notes.append(L10n.tr("Stress test passed with cable-drop compensation (%.1f%% max droop).", stress.voltageDroopPercent))
             } else {
-                a4Notes.append(String(format: "Stress test passed (%.1f%% droop, %.0f mΩ, %@ confidence).", stress.voltageDroopPercent, stress.effectiveResistanceMOhm, stress.confidence))
+                a4Notes.append(L10n.tr("Stress test passed (%.1f%% droop, %.0f mΩ, %@ confidence).", stress.voltageDroopPercent, stress.effectiveResistanceMOhm, L10n.tr(stress.confidence)))
             }
         } else if verificationStatus == .preliminary {
-            a4Notes.append("Preliminary (idle/light load only) — run the 30s Stress Test to verify regulation under load.")
+            a4Notes.append(L10n.tr("Preliminary (idle/light load only) — run the 30s Stress Test to verify regulation under load."))
         } else if verificationStatus == .loadObserved {
-            a4Notes.append("Observed under active load — run the 30s Stress Test for full R_eff measurement.")
+            a4Notes.append(L10n.tr("Observed under active load — run the 30s Stress Test for full R_eff measurement."))
         }
         a4 = max(0, a4)
-        if a4Notes.isEmpty { a4Notes.append("Electrical regulation nominal.") }
+        if a4Notes.isEmpty { a4Notes.append(L10n.tr("Electrical regulation nominal.")) }
 
         // Axis 5: Identity & Transparency (10 pts)
         var a5 = 0
@@ -524,33 +530,33 @@ public enum ChargerScorer {
             if let m = ad.manufacturer, !m.isEmpty { a5 += 2 }
             if let n = ad.name, !n.isEmpty { a5 += 2 }
             if ad.adapterID != nil || (ad.serialString?.isEmpty == false) { a5 += 2 }
-            if !ad.sharedSource { a5 += 2 } else { a5Notes.append("Shared multi-port power source.") }
+            if !ad.sharedSource { a5 += 2 } else { a5Notes.append(L10n.tr("Shared multi-port power source.")) }
             if snapshot.activePowerPort?.portAuthenticated == true || ad.familyCode == 0xE000400C {
                 a5 += 2
-                a5Notes.append("Port/adapter identity verified.")
+                a5Notes.append(L10n.tr("Port/adapter identity verified."))
             } else if let vid = fed?.vendorID, vid != 0 {
                 a5 += 2
-                a5Notes.append(String(format: "USB-PD VID 0x%04X (%@).", vid, USBVendorDatabase.vendorName(for: vid) ?? "Registered"))
+                a5Notes.append(L10n.tr("USB-PD VID 0x%04X (%@).", vid, USBVendorDatabase.vendorName(for: vid) ?? L10n.tr("Registered")))
             }
         }
         a5 = min(10, a5)
         if a5Notes.isEmpty {
-            a5Notes.append(a5 >= 6 ? "Standard USB-PD metadata present." : "Minimal adapter identity metadata.")
+            a5Notes.append(a5 >= 6 ? L10n.tr("Standard USB-PD metadata present.") : L10n.tr("Minimal adapter identity metadata."))
         }
 
         let axes = [
-            ScoreAxis(name: "Power Headroom", score: a1, maxScore: 35, notes: a1Notes),
-            ScoreAxis(name: "USB-PD Capability", score: a2, maxScore: 25, notes: a2Notes),
-            ScoreAxis(name: "Protocol Integrity", score: a3, maxScore: 15, notes: a3Notes),
-            ScoreAxis(name: "Electrical Stability", score: a4, maxScore: 15, notes: a4Notes),
-            ScoreAxis(name: "Identity & Transparency", score: a5, maxScore: 10, notes: a5Notes)
+            ScoreAxis(name: L10n.tr("Power Headroom"), score: a1, maxScore: 35, notes: a1Notes),
+            ScoreAxis(name: L10n.tr("USB-PD Capability"), score: a2, maxScore: 25, notes: a2Notes),
+            ScoreAxis(name: L10n.tr("Protocol Integrity"), score: a3, maxScore: 15, notes: a3Notes),
+            ScoreAxis(name: L10n.tr("Electrical Stability"), score: a4, maxScore: 15, notes: a4Notes),
+            ScoreAxis(name: L10n.tr("Identity & Transparency"), score: a5, maxScore: 10, notes: a5Notes)
         ]
 
         // Build concise always-visible top takeaways / deductions for the UI
         var topDeductions: [String] = []
         if snapshot.isExternalConnected {
             if a1 < 35 && negotiatedW > 0 {
-                topDeductions.append(String(format: "Power Headroom (-%d pts): %.0f W negotiated vs %d W target.", 35 - a1, negotiatedW, targetW))
+                topDeductions.append(L10n.tr("Power Headroom (-%d pts): %.0f W negotiated vs %d W target.", 35 - a1, negotiatedW, targetW))
             }
             if a2 < 22 {
                 var missing: [String] = []
@@ -558,20 +564,20 @@ public enum ChargerScorer {
                 if !hasEPR && snapshot.macProfile.supportsEPR140W { missing.append("28V EPR") }
                 if !has20 { missing.append("20V PDO") }
                 if !missing.isEmpty {
-                    topDeductions.append("USB-PD Capability (-\(25 - a2) pts): Missing \(missing.joined(separator: ", ")).")
+                    topDeductions.append(L10n.tr("USB-PD Capability (-%d pts): Missing %@.", 25 - a2, missing.joined(separator: ", ")))
                 }
             }
             if a3 < 15 {
-                topDeductions.append("Protocol Integrity (-\(15 - a3) pts): \(a3Notes.first ?? "Faults detected.")")
+                topDeductions.append(L10n.tr("Protocol Integrity (-%d pts): %@", 15 - a3, a3Notes.first ?? L10n.tr("Faults detected.")))
             }
             if a4 < 15 {
-                topDeductions.append("Electrical Stability (-\(15 - a4) pts): \(a4Notes.first ?? "Regulation issue.")")
+                topDeductions.append(L10n.tr("Electrical Stability (-%d pts): %@", 15 - a4, a4Notes.first ?? L10n.tr("Regulation issue.")))
             }
             if a5 < 8 {
-                topDeductions.append("Identity (-\(10 - a5) pts): \(a5Notes.first ?? "Limited adapter metadata.")")
+                topDeductions.append(L10n.tr("Identity (-%d pts): %@", 10 - a5, a5Notes.first ?? L10n.tr("Limited adapter metadata.")))
             }
             if topDeductions.isEmpty && verificationStatus == .preliminary {
-                topDeductions.append("No deductions at idle — run the 30s Stress Test in Live Telemetry to verify under load.")
+                topDeductions.append(L10n.tr("No deductions at idle — run the 30s Stress Test in Live Telemetry to verify under load."))
             }
         }
 
@@ -579,14 +585,14 @@ public enum ChargerScorer {
         let grade = ChargerGrade.from(score: total)
         let headline: String
         if !snapshot.isExternalConnected {
-            headline = "On Battery — connect a charger to score"
+            headline = L10n.tr("On Battery — connect a charger to score")
         } else {
             switch grade {
-            case .a: headline = "Great match for \(snapshot.macProfile.displayName)"
-            case .b: headline = "Capable charger with minor headroom or feature limits"
-            case .c: headline = "Adequate for light use; slows under heavy load"
-            case .d: headline = "Underpowered or unstable for this Mac"
-            case .f: headline = "Faulty or severely underpowered source"
+            case .a: headline = L10n.tr("Great match for %@", snapshot.macProfile.displayName)
+            case .b: headline = L10n.tr("Capable charger with minor headroom or feature limits")
+            case .c: headline = L10n.tr("Adequate for light use; slows under heavy load")
+            case .d: headline = L10n.tr("Underpowered or unstable for this Mac")
+            case .f: headline = L10n.tr("Faulty or severely underpowered source")
             }
         }
 
@@ -622,20 +628,20 @@ public enum BatteryHealthAnalyzer {
         let health = bat.healthPercent
         let condition: String
         switch health {
-        case 85...: condition = "Healthy"
-        case 80..<85: condition = "Normal Aging"
-        case 70..<80: condition = "Degraded"
-        default: condition = health > 0 ? "Service Recommended" : "Unavailable"
+        case 85...: condition = L10n.tr("Healthy")
+        case 80..<85: condition = L10n.tr("Normal Aging")
+        case 70..<80: condition = L10n.tr("Degraded")
+        default: condition = health > 0 ? L10n.tr("Service Recommended") : L10n.tr("Unavailable")
         }
 
         let imbalance = bat.cellImbalanceMv
         let imbalanceStatus: String
         if let d = imbalance {
-            if d <= 15 { imbalanceStatus = "Balanced (\(d) mV)" }
-            else if d <= 40 { imbalanceStatus = "Mild Spread (\(d) mV)" }
-            else { imbalanceStatus = "High Imbalance (\(d) mV)" }
+            if d <= 15 { imbalanceStatus = L10n.tr("Balanced (%d mV)", d) }
+            else if d <= 40 { imbalanceStatus = L10n.tr("Mild Spread (%d mV)", d) }
+            else { imbalanceStatus = L10n.tr("High Imbalance (%d mV)", d) }
         } else {
-            imbalanceStatus = "Not reported by this Mac"
+            imbalanceStatus = L10n.tr("Not reported by this Mac")
         }
 
         let ras = bat.banks.compactMap(\.weightedRaMOhm)
@@ -646,30 +652,30 @@ public enum BatteryHealthAnalyzer {
 
         var warnings: [String] = []
         if let pf = bat.permanentFailureStatus, pf != 0 {
-            warnings.append("PermanentFailureStatus non-zero (\(pf))")
+            warnings.append(L10n.tr("PermanentFailureStatus non-zero (%d)", pf))
         }
         if let ft = bat.faultType, ft != 0 {
-            warnings.append("Battery FaultType reported (\(ft))")
+            warnings.append(L10n.tr("Battery FaultType reported (%d)", ft))
         }
         if let dc = bat.cellDisconnectCount, dc > 0 {
-            warnings.append("Cell disconnect events: \(dc)")
+            warnings.append(L10n.tr("Cell disconnect events: %d", dc))
         }
         if let t = peakTemp, t >= 42.0 {
-            warnings.append(String(format: "Elevated battery temperature (%.1f °C)", t))
+            warnings.append(L10n.tr("Elevated battery temperature (%.1f °C)", t))
         }
 
         var recs: [String] = []
         if health > 0 && health < 80 {
-            recs.append("Capacity is below 80% of design; consider service if runtime is insufficient.")
+            recs.append(L10n.tr("Capacity is below 80% of design; consider service if runtime is insufficient."))
         }
         if let d = imbalance, d > 40 {
-            recs.append("Cell bank spread exceeds 40 mV; a full 100% charge + 2h hold helps BMS cell balancing.")
+            recs.append(L10n.tr("Cell bank spread exceeds 40 mV; a full 100% charge + 2h hold helps BMS cell balancing."))
         }
         if let designCycles = bat.designCycleCount, designCycles > 0, bat.cycleCount > Int(Double(designCycles) * 0.8) {
-            recs.append("Cycle count (\(bat.cycleCount)/\(designCycles)) is nearing design life; an 80% charge cap reduces wear.")
+            recs.append(L10n.tr("Cycle count (%d/%d) is nearing design life; an 80%% charge cap reduces wear.", bat.cycleCount, designCycles))
         }
         if recs.isEmpty {
-            recs.append("Pack cells, impedance, and thermal readings are within normal operating limits.")
+            recs.append(L10n.tr("Pack cells, impedance, and thermal readings are within normal operating limits."))
         }
 
         return BatteryHealthAssessment(
