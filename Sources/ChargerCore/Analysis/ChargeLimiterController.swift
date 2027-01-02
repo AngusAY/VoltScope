@@ -662,10 +662,19 @@ public final class ChargeLimiterController: @unchecked Sendable {
         proc.standardError = errPipe
 
         if privileged {
-            let escapedCmd = ([helper.path] + args).map { "'\($0.replacingOccurrences(of: "'", with: "'\\''"))'" }.joined(separator: " ")
-            let script = "do shell script \"\(escapedCmd.replacingOccurrences(of: "\"", with: "\\\""))\" with administrator privileges"
+            // Pass executable and arguments via AppleScript argv + `quoted form of`
+            // so paths containing apostrophes, quotes, or backslashes cannot break or inject AppleScript.
+            let script = """
+            on run argv
+                set cmd to ""
+                repeat with a in argv
+                    set cmd to cmd & (quoted form of (a as text)) & " "
+                end repeat
+                do shell script cmd with administrator privileges
+            end run
+            """
             proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            proc.arguments = ["-e", script]
+            proc.arguments = ["-e", script, "--", helper.path] + args
         } else {
             proc.executableURL = helper
             proc.arguments = args

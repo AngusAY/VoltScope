@@ -25,6 +25,19 @@
     return uniZip || zips[0] || null;
   }
 
+  function safeGitHubRepoUrl(rawUrl) {
+    if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
+    try {
+      const parsed = new URL(rawUrl.trim());
+      if (parsed.protocol !== "https:") return null;
+      if (parsed.hostname !== "github.com") return null;
+      if (!parsed.pathname.startsWith(`/${REPO}/`)) return null;
+      return parsed.toString();
+    } catch {
+      return null;
+    }
+  }
+
   async function hydrateLatestRelease() {
     if (!downloadBtn) return;
     try {
@@ -40,8 +53,11 @@
         releaseVersionEl.textContent = tag;
       }
 
-      if (asset && asset.browser_download_url) {
-        downloadBtn.href = asset.browser_download_url;
+      const safeAssetUrl = asset ? safeGitHubRepoUrl(asset.browser_download_url) : null;
+      const safeReleaseUrl = safeGitHubRepoUrl(data.html_url);
+
+      if (asset && safeAssetUrl) {
+        downloadBtn.href = safeAssetUrl;
         if (downloadLabel) {
           downloadLabel.textContent = `Download VoltScope ${tag}`;
         }
@@ -50,7 +66,7 @@
           releaseAssetEl.textContent = sizeStr ? `Universal · ${sizeStr}` : "Universal DMG";
         }
       } else {
-        downloadBtn.href = data.html_url || FALLBACK_URL;
+        downloadBtn.href = safeReleaseUrl || FALLBACK_URL;
       }
     } catch {
       // Keep graceful static fallback link to GitHub Releases.

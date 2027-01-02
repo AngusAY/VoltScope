@@ -702,7 +702,7 @@
 "Top Up to 100%" = "充至 100%";
 "Top-Up" = "补充满电";
 "Top-Up 100%" = "充至 100%";
-"Top-Up complete — restored %@" = "已充至 100% — 已恢复 %@";
+"Top-Up complete — restored %@" = "已充至 100%% — 已恢复 %@";
 "Total Operating Time" = "总运行时间";
 "Total System Load Watts" = "系统总负载瓦数";
 "Transient / BMS Hold" = "瞬态／BMS 保持";

@@ -127,6 +127,10 @@ public enum L10n {
         )
     }())
 
+    private enum TaskLocaleOverride {
+        @TaskLocal static var resolvedCode: String?
+    }
+
     /// Returns the currently selected language setting.
     public static var currentLanguage: AppLanguage {
         lock.withLock { $0.selectedLanguage }
@@ -134,7 +138,17 @@ public enum L10n {
 
     /// Returns the resolved concrete `.lproj` language code currently active.
     public static var resolvedLanguageCode: String {
-        lock.withLock { $0.resolvedCode }
+        if let overrideCode = TaskLocaleOverride.resolvedCode {
+            return overrideCode
+        }
+        return lock.withLock { $0.resolvedCode }
+    }
+
+    /// Temporarily scopes localization lookups to a specific language within the current task
+    /// without mutating global state (safe for concurrent tests and preview rendering).
+    public static func withLanguage<T>(_ language: AppLanguage, _ body: () throws -> T) rethrows -> T {
+        let code = (language == .system && isRunningTests) ? "en" : language.resolvedCode()
+        return try TaskLocaleOverride.$resolvedCode.withValue(code, operation: body)
     }
 
     /// Returns a `Locale` matching the active language for SwiftUI `.environment(\.locale, ...)` and formatters.
