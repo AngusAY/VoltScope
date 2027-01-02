@@ -18,5 +18,5 @@ Hardware charge limiting is **disabled by default** and gated behind explicit us
 ## Privacy & Redaction
 
 - Zero telemetry, analytics, or background network calls by default.
-- Optional update checks (`VoltScope → Check for Updates…` or opt-in daily check in Settings → General, OFF by default) send a single read-only `GET` request to `https://api.github.com/repos/AngusAY/VoltScope/releases/latest`.
+- Optional signed in-app update checks via Sparkle (EdDSA-verified, `VoltScope → Check for Updates…` or opt-in daily check in Settings → General, OFF by default) contact GitHub Releases (`github.com` / `api.github.com`) only when manually triggered or enabled.
 - All exported Markdown/JSON diagnostic reports enable **Redact Serial Numbers** by default, masking adapter serial numbers, battery serials, and hardware identifiers.

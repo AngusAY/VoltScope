@@ -61,6 +61,9 @@ public final class IOReportPowerReader: @unchecked Sendable {
     public init() {}
 
     deinit {
+        lastSample = nil
+        subscribedChannels = nil
+        subscription = nil
         if let h = handle {
             dlclose(h)
         }

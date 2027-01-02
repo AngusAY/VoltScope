@@ -127,7 +127,11 @@ public enum SMCHelperCommandExecutor {
             let msg = keys.isEmpty
                 ? "No writable SMC override keys were reset (run with sudo if privileged keys are active)."
                 : "Reset SMC overrides: \(keys.joined(separator: ", "))"
-            return (0, wantsJSON ? encodeJSON(SMCActionOutput(ok: !keys.isEmpty, command: "reset", detail: msg)) : msg, "")
+            return (
+                keys.isEmpty ? 1 : 0,
+                wantsJSON ? encodeJSON(SMCActionOutput(ok: !keys.isEmpty, command: "reset", detail: msg)) : msg,
+                keys.isEmpty ? msg : ""
+            )
 
         case "--help", "-h", "help":
             return (0, usageText, "")

@@ -42,7 +42,8 @@
     if (!downloadBtn) return;
     try {
       const res = await fetch(RELEASE_API, {
-        headers: { Accept: "application/vnd.github+json" }
+        headers: { Accept: "application/vnd.github+json" },
+        signal: AbortSignal.timeout(8000)
       });
       if (!res.ok) return;
       const data = await res.json();
@@ -99,15 +100,16 @@
       const targetId = btn.getAttribute("data-copy");
       const codeEl = document.getElementById(targetId);
       if (!codeEl) return;
+      const prev = btn.textContent;
       try {
         await navigator.clipboard.writeText(codeEl.textContent.trim());
-        const prev = btn.textContent;
         btn.textContent = "Copied";
+      } catch {
+        btn.textContent = "Failed";
+      } finally {
         setTimeout(() => {
           btn.textContent = prev;
         }, 1600);
-      } catch {
-        btn.textContent = "Failed";
       }
     });
   });

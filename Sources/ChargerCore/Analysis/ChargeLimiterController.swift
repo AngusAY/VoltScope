@@ -508,7 +508,8 @@ public final class ChargeLimiterController: @unchecked Sendable {
             isInhibitedByHeatProtection = false
             return (true, "Reset: \(localKeys.joined(separator: ", "))")
         }
-        return emergencyResetSMC(privileged: true)
+        // Avoid blocking macOS app termination/logout with an interactive osascript admin prompt.
+        return emergencyResetSMC(privileged: false)
     }
 
     @MainActor

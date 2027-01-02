@@ -174,29 +174,32 @@ fi
 
 # Apply Finder window layout (icon view, 660x400, centered drag-and-drop positions)
 echo "==> Applying Finder DMG layout..."
-if ! osascript << APPLESCRIPT
-tell application "Finder"
-    set mountAlias to (POSIX file "$MOUNT_DIR" as alias)
-    open mountAlias
-    delay 1
-    set win to container window of mountAlias
-    set current view of win to icon view
-    set toolbar visible of win to false
-    set statusbar visible of win to false
-    set the bounds of win to {200, 140, 860, 568}
-    set viewOptions to the icon view options of win
-    set arrangement of viewOptions to not arranged
-    set icon size of viewOptions to 104
-    set text size of viewOptions to 13
-    set background picture of viewOptions to (POSIX file "$MOUNT_DIR/.background/background.png" as alias)
-    set position of item "VoltScope.app" of win to {175, 195}
-    set position of item "Applications" of win to {485, 195}
-    close win
-    open mountAlias
-    update mountAlias without registering applications
-    delay 2
-    close container window of mountAlias
-end tell
+if ! osascript - "$MOUNT_DIR" << 'APPLESCRIPT'
+on run argv
+    set mountDir to item 1 of argv
+    tell application "Finder"
+        set mountAlias to (POSIX file mountDir as alias)
+        open mountAlias
+        delay 1
+        set win to container window of mountAlias
+        set current view of win to icon view
+        set toolbar visible of win to false
+        set statusbar visible of win to false
+        set the bounds of win to {200, 140, 860, 568}
+        set viewOptions to the icon view options of win
+        set arrangement of viewOptions to not arranged
+        set icon size of viewOptions to 104
+        set text size of viewOptions to 13
+        set background picture of viewOptions to (POSIX file (mountDir & "/.background/background.png") as alias)
+        set position of item "VoltScope.app" of win to {175, 195}
+        set position of item "Applications" of win to {485, 195}
+        close win
+        open mountAlias
+        update mountAlias without registering applications
+        delay 2
+        close container window of mountAlias
+    end tell
+end run
 APPLESCRIPT
 then
     echo "Warning: Finder AppleScript layout skipped (headless/restricted session); DMG still contains background & Applications link." >&2
